@@ -236,7 +236,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Fallback: server javob bermasa tasdiqlangan faktlar (2 filial, 24/7).
   const [ff, setFF] = useState<FF>(() => ({
     branches: [
-      { id: 'nukus', name: { uz: 'Nukus ko\u2018cha filiali', ru: 'Филиал на Нукус коча' }, hours_24_7: true, address: null, lat: null, lon: null },
+      { id: 'mirobod', name: { uz: 'Mirobod filiali', ru: 'Филиал Миробод' }, hours_24_7: true, address: null, lat: null, lon: null },
       { id: 'sampi', name: { uz: 'Sampi filiali', ru: 'Филиал Сампи' }, hours_24_7: true, address: null, lat: null, lon: null },
     ],
     pickup_cfg: null,
