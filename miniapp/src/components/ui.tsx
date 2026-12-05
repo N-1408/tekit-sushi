@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { lockPageScroll } from '../lib/scrolllock'
 import { useStore, pName, pImg, isSpicy, type Product } from '../lib/store'
-import { fmt } from '../lib/money'
+import { fmt, fmtWeight } from '../lib/money'
 import { pDesc } from '../lib/store'
 import { haptic, useNativeBack, tgUser, currentTheme, subscribeTheme, changeTheme, type ThemeMode, TGA } from '../lib/tg'
 import { beginAddToCartAnim, flyProductToCart } from '../lib/addAnim'
@@ -1032,7 +1032,7 @@ export const ProductCard = React.memo(function ProductCard({ p, i = 0 }: { p: Pr
   const inCart = q > 0
   const sale = p.sale_active && (p.old_price ?? 0) > p.price
   const salePct = sale ? (p.sale_percent || Math.round((1 - p.price / (p.old_price || p.price)) * 100)) : 0
-  const wtxt = p.weight || (p.pcs ? `${p.pcs} ${t.pcs}` : '')
+  const wtxt = p.weight ? fmtWeight(p.weight) : (p.pcs ? `${p.pcs} ${t.pcs}` : '')
   // muvaffaqiyatli qo'shishda tugmada qisqa tasdiq belgisi; tez bosishlarda taymer faqat yangilanadi.
   // anim: shu qo'shish uchun tanlangan variant (addAnim.ts) — bir marta tanlanadi,
   // qayta renderda o'zgarmaydi; tez bosishlarda birlashtiriladi (yangi variant tanlanmaydi)
@@ -1305,7 +1305,7 @@ function useProductModal(p: Product | null) {
   const qtyOf = (sid: string) => cart.find(l => l.id === sid)?.q || 0
   const sale = p ? p.sale_active && (p.old_price ?? 0) > p.price : false
   const salePct = p && sale ? (p.sale_percent || Math.round((1 - p.price / (p.old_price || p.price)) * 100)) : 0
-  const wtxt = p ? (p.weight || (p.pcs ? `${p.pcs} ${t.pcs}` : '')) : ''
+  const wtxt = p ? (p.weight ? fmtWeight(p.weight) : (p.pcs ? `${p.pcs} ${t.pcs}` : '')) : ''
   // Oziqlik: faqat mavjud qiymatlar, "КБЖУ" sarlavhasiz ixcham qator
   const nutrition = p
     ? ([[t.nKcal, p.kcal, ''], [t.nProt, p.protein, 'g'], [t.nFat, p.fat, 'g'], [t.nCarb, p.carbs, 'g']] as const)

@@ -8,6 +8,10 @@
 export function lockPageScroll(): () => void {
   const de = document.documentElement
   const b = document.body
+  /* Qulf yozilganda sahifa joyini eslab qoladi: overflow:hidden brauzerda
+     skrollni nolga qaytarishi mumkin (desktop savat paneli aynan shu uchun
+     menyuni tepaga otqazardi). Ochilganda qaytariladi. */
+  const prevY = window.scrollY
   const prevDe = de.style.overflow
   const prevB = b.style.overflow
   de.style.overflow = 'hidden'
@@ -15,5 +19,6 @@ export function lockPageScroll(): () => void {
   return () => {
     de.style.overflow = prevDe
     b.style.overflow = prevB
+    if (Math.abs(window.scrollY - prevY) > 2) window.scrollTo(0, prevY)
   }
 }

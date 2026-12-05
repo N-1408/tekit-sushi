@@ -1,7 +1,7 @@
 import React from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useStore, pName, pImg, pDesc, isSpicy, type ModPick } from '../lib/store'
-import { fmt } from '../lib/money'
+import { fmt, fmtWeight } from '../lib/money'
 import { haptic } from '../lib/tg'
 import { TopBar, Qty, IcScale, IcSauce, NutritionPanel, SpicyBadge, IcMinus, IcPlus } from '../components/ui'
 
@@ -60,7 +60,7 @@ export default function Product() {
         {p.weight ? (
           <div className="mt-3 flex items-center gap-1.5 bg-[var(--panel)] border border-navy-line rounded-xl px-3 py-2.5 w-fit">
             <span className="text-[var(--acc)]"><IcScale /></span>
-            <span className="text-[13px] font-bold">{p.weight}</span>
+            <span className="text-[13px] font-bold">{fmtWeight(p.weight)}</span>
           </div>
         ) : null}
         {hasKbju && (

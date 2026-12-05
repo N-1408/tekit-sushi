@@ -161,6 +161,36 @@ function OrdersPoll() {
   return null
 }
 
+/* Sahifa o'rnini eslab qolish: tab almashganda (savatga o'tib qaytganda)
+   menyu foydalanuvchi qoldirgan joyidan davom etadi. Har skroll joriy
+   yo'l ostida saqlanadi (history allaqachon yangilangan, shuning uchun
+   brauzer kontent qisqargandagi "qisish" hodisasi yangi sahifaga yoziladi);
+   qaytganda kontent to'liq yig'ilgunga qadar qisqa rAF davrida tiklanadi. */
+function ScrollRestorer() {
+  const loc = useLocation()
+  const posRef = React.useRef<Record<string, number>>({})
+  React.useEffect(() => {
+    const save = () => { try { posRef.current[window.location.pathname] = window.scrollY } catch {} }
+    window.addEventListener('scroll', save, { passive: true })
+    return () => window.removeEventListener('scroll', save)
+  }, [])
+  React.useEffect(() => {
+    const y = posRef.current[loc.pathname]
+    if (y == null || y < 8) return
+    let tries = 0
+    let raf = 0
+    const tick = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      if (window.scrollY >= y - 2) return
+      if (max >= y) { window.scrollTo(0, y); return }
+      if (++tries < 90) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [loc.pathname])
+  return null
+}
+
 export default function App() {
   const { toast, user, ob, userChecked } = useStore()
   const loc = useLocation()
@@ -201,6 +231,7 @@ export default function App() {
       {!isAdmin && booting && <LoadingScreen />}
       <OfflineBanner />
       <OrdersPoll />
+      <ScrollRestorer />
       {!isAdmin && !booting && (!user || ob) && <Onboarding />}
       {!isAdmin && <>
         <TabBar />
