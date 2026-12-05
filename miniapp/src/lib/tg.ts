@@ -17,7 +17,26 @@ export function tgVersionAtLeast(major: number, minor: number): boolean {
    kengayishidan OLDIN matchMedia o'qilgan). */
 const TG_DESKTOP_PLATFORMS = new Set(['tdesktop', 'macos', 'windows', 'linux', 'unigram'])
 export function isTelegramDesktop(): boolean {
-  return TG_DESKTOP_PLATFORMS.has(String(TGA?.platform || ''))
+  const p = String(TGA?.platform || '')
+  if (TG_DESKTOP_PLATFORMS.has(p)) return true
+  /* TGA ba'zi klientlarda birinchi yuklanishda to'lmay qoladi — xuddi shu
+     parametr URL hash'da ham yuboriladi (tgWebAppPlatform), u yerdan ham
+     o'qiymiz. */
+  try {
+    const hp = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('tgWebAppPlatform') || ''
+    if (TG_DESKTOP_PLATFORMS.has(hp)) return true
+  } catch {}
+  /* Platforma string'i baribir tushunarsiz bo'lsa: Telegram ICHIDA va
+     qurilma sensorli EMAS (Mac/PC — ontouchstart yo'q, maxTouchPoints=0)
+     bo'lsa desktop deb qabul qilamiz. Telefonlar va planshetlarda sensor
+     bor, shuning uchun ular mobil qoladi. Mac Telegram'ning har qanday
+     build'i shu yo'l bilan ham desktop chiqadi. */
+  if (TGA) {
+    try {
+      if (!('ontouchstart' in window) && (navigator.maxTouchPoints || 0) === 0) return true
+    } catch {}
+  }
+  return false
 }
 
 /* 6.0'da ishlamaydigan chaqiruvlar: ogohlantirish chiqarish o'rniga

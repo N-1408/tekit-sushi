@@ -1271,9 +1271,17 @@ export function useIsWide() {
   useEffect(() => {
     if (isTelegramDesktop()) { setW(true); return }
     const m = window.matchMedia('(min-width:768px)')
-    const f = () => setW(m.matches)
+    const f = () => setW(isTelegramDesktop() || m.matches)
+    f()
     m.addEventListener ? m.addEventListener('change', f) : m.addListener(f)
-    return () => { m.removeEventListener ? m.removeEventListener('change', f) : m.removeListener(f) }
+    /* ba'zi klientlar platforma/viewport'ni sahifa yuklangandan keyin
+       to'ldiradi — birinchi ko'rinish mobillik bo'lib qolmasin: */
+    const t1 = window.setTimeout(f, 250)
+    const t2 = window.setTimeout(f, 1500)
+    return () => {
+      m.removeEventListener ? m.removeEventListener('change', f) : m.removeListener(f)
+      window.clearTimeout(t1); window.clearTimeout(t2)
+    }
   }, [])
   return w
 }

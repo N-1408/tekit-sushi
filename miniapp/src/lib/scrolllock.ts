@@ -11,10 +11,20 @@
    DARHO'LI 0 ga qaytaradi, shuning uchun ikkinchi qulf 0 ni "eski joy"
    deb eslab qolishi mumkin edi. Buning oldini olish uchun qulf hisoblagichli
    (refcount): birinchi qulf faqat bitta joy saqlaydi va suradi, qolganlari
-   shunchaki hisoblagichni oshiradi; oxirgi qulf ochilganda hammasi tiklanadi. */
+   shunchaki hisoblagichni oshiradi; oxirgi qulf ochilganda hammasi tiklanadi.
+
+   Safari/WebKit (Mac) esa boshqacha: html overflow:hidden bo'lsa ham scrollY
+   joyida qoladi. O'shanda body top:-savedY siljishi ustiga eski scrollY ham
+   qo'shilib kontent 2 barobar yuqoriga suriladi va ko'rinish hujjat
+   oxiridan tashqariga chiqib OQ FONDA qoladi (Chrome'da bu yo'q, shu sababli
+   Mac'da panel orqasidagi menyu "yo'qolib", yopilganda qaytardi).
+   Yechim: surilishni doim scrollY bo'yicha hisoblaymiz — shift = savedY -
+   scrollY (scroll hodisasida ham tuzatiladi). Chrome'da scrollY=0 bo'lgani
+   uchun bu eski holat bilan bir xil, Safari'da esa to'g'ri qiymatga tushadi. */
 let locks = 0
 let savedY = 0
 let savedStyles: { de: string; bPos: string; bTop: string; bPadR: string } | null = null
+let fixScroll: (() => void) | null = null
 
 export function lockPageScroll(): () => void {
   if (locks === 0) {
@@ -37,6 +47,17 @@ export function lockPageScroll(): () => void {
     b.style.position = 'relative'
     b.style.top = `-${savedY}px`
     if (sbw > 0) b.style.paddingRight = `${sbw}px`
+    /* Ko'rinayotgan nuqta doim savedY bo'lishi kerak: shift = savedY - scrollY.
+       Chrome scrollY'ni 0 ga qaytaradi (shift = savedY, eski xulq),
+       Safari scrollY'ni qoldiradi (shift kichrayadi). Bir kadr o'tgach ham
+       va skroll hodisasida ham tuzatib turamiz. */
+    const correct = () => {
+      if (!savedStyles) return
+      b.style.top = `-${Math.max(0, savedY - window.scrollY)}px`
+    }
+    fixScroll = correct
+    window.addEventListener('scroll', fixScroll, { passive: true })
+    requestAnimationFrame(correct)
   }
   locks++
   return () => {
@@ -44,6 +65,7 @@ export function lockPageScroll(): () => void {
     locks = 0
     const de = document.documentElement
     const b = document.body
+    if (fixScroll) { window.removeEventListener('scroll', fixScroll); fixScroll = null }
     const s = savedStyles!
     savedStyles = null
     de.style.overflow = s.de
