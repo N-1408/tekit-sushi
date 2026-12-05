@@ -362,7 +362,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
               </div>
               {promoMsg && <div className={`text-[13px] font-bold mt-1.5 ${promoPct > 0 ? 'text-emerald-600' : 'text-[var(--mut2)]'}`}>{promoMsg}</div>}
             </Line>
-            <Line label={<label htmlFor="tk-note" className="cursor-text select-none">{t.comment}</label>}><input id="tk-note" className={input} value={note} onChange={e => setNote(e.target.value)} placeholder={t.commentPh} /></Line>
+            <Line label={<label htmlFor="tk-note" className="cursor-text select-none">{t.comment}</label>}><input id="tk-note" className={input} value={note} onChange={e => setNote(e.target.value)} placeholder={mode === 'pickup' ? t.commentPhPickup : t.commentPh} /></Line>
 
           </div>
             <div className={panel ? 'px-4' : 'lg:w-[400px] lg:shrink-0 lg:sticky lg:top-4 lg:px-4 lg:mt-4'}>

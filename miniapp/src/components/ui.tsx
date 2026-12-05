@@ -2084,11 +2084,12 @@ export function FloatingCart() {
   if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout')) return null
   return (
     <button onClick={() => { haptic(); if (isWide) { setOrdersPanelOpen(false); setProfilePanelOpen(false); setCartPanelOpen(true) } else nav('/cart') }} aria-label="cart"
-      className="floating-quick relative w-[var(--float-size)] h-[var(--float-size)] shrink-0 rounded-[18px] tk-float-cart grid place-items-center cursor-pointer">
+      className={`floating-quick relative shrink-0 tk-float-cart grid place-items-center cursor-pointer ${isWide ? 'h-[var(--float-size)] px-5 gap-2 rounded-full' : 'w-[var(--float-size)] h-[var(--float-size)] rounded-[18px]'}`}>
       <span role="status" className="sr-only">{cartLiveText(t, cartCount)}</span>
       <span key={beat} className={`grid place-items-center ${beat ? 'cart-beat' : ''}`}><IcBag s={26} /></span>
+      {isWide && <span className="text-[15px] font-extrabold whitespace-nowrap">{t.tabCart}</span>}
       {cartCount > 0 && (
-        <span key={'b' + beat} className={`absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-[#E8462B] text-white text-[11px] font-extrabold grid place-items-center leading-none border-2 border-[var(--bg)] ${beat ? 'cart-beat' : ''}`}>{cartCount}</span>
+        <span key={'b' + beat} className={`absolute -top-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-[#E8462B] text-white text-[11px] font-extrabold grid place-items-center leading-none border-2 border-[var(--bg)] ${beat ? 'cart-beat' : ''} ${isWide ? 'right-2' : '-right-1.5'}`}>{cartCount}</span>
       )}
     </button>
   )
