@@ -1,6 +1,7 @@
 import { getPool } from './_db.js';
 import { cors } from './_verify.js';
 import { syncMenu } from './_iiko.js';
+import { applyTranslations } from './_iiko_translate.js';
 import { rateLimit } from './_verify.js';
 
 
@@ -132,6 +133,8 @@ export default async (req, res) => {
     const forceSync = (() => { try { return new URL(req.url, 'http://x').searchParams.get('sync') === '1' || !!req.headers['x-vercel-cron']; } catch { return false; } })();
     if (forceSync || Date.now() - lastAt > syncWindowMs) {
       if (forceSync && !(await rateLimit(req, 'menu-force', 4, 60 * 1000))) return res.status(429).json({ ok: false, error: 'rate' });
+      // Tarjimalar iiko aloqasidan mustaqil qo'llanadi (ma'lum nomlar darhol o'zbekcha/inglizchaga o'tadi)
+      if (forceSync) await applyTranslations();
       if (!syncInFlight) syncInFlight = runMenuSync(p).finally(() => { syncInFlight = null; });
       try {
         const s = await syncInFlight;
