@@ -100,7 +100,7 @@ export type Cust = { phone: string; name: string | null }
 /* Cookie orqali joriy mijoz (yo'q bo'lsa null). Telefon bir marta
    tasdiqlangandan keyin 180 kun so'ralmaydi. */
 export async function custMe(): Promise<Cust | null> {
-  const r = await fetch(`${API_BASE}/api/customer?type=me`)
+  const r = await fetch(`${API_BASE}/api/me?type=customer`)
   if (!r.ok) return null
   const j = await r.json().catch(() => ({} as any))
   return (j?.customer as Cust) || null
@@ -108,7 +108,7 @@ export async function custMe(): Promise<Cust | null> {
 
 /* 9 ta raqam (901234567). {ok, wait, dev_code?} yoki {code} xato bilan throw. */
 export async function custOtpRequest(phoneD: string): Promise<{ ok: boolean; wait?: number; dev_code?: string }> {
-  const r = await fetch(`${API_BASE}/api/customer?type=otp-request`, {
+  const r = await fetch(`${API_BASE}/api/me?type=otp-request`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ phone: phoneD }),
   })
@@ -118,7 +118,7 @@ export async function custOtpRequest(phoneD: string): Promise<{ ok: boolean; wai
 }
 
 export async function custOtpVerify(phoneD: string, code: string, name?: string): Promise<Cust> {
-  const r = await fetch(`${API_BASE}/api/customer?type=otp-verify`, {
+  const r = await fetch(`${API_BASE}/api/me?type=otp-verify`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ phone: phoneD, code, name }),
   })
