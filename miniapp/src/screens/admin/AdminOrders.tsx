@@ -147,6 +147,34 @@ function Body() {
           {o.delivery_time && <div className="flex gap-1.5"><span>🕒</span><span>{o.delivery_time}</span></div>}
           {o.note && <div className="flex gap-1.5"><span>💬</span><span>{o.note}</span></div>}
           {o.promo_code && <div className="flex gap-1.5"><span>🎁</span><span>{o.promo_code} · −{fmt(o.discount || 0)} UZS</span></div>}
+          {(() => {
+            const dd = (typeof o.delivery_data === 'string'
+              ? (() => { try { return JSON.parse(o.delivery_data) } catch { return {} } })()
+              : o.delivery_data) || {}
+            const car = [dd.car_mark, dd.car_model, dd.car_color, dd.car_gosnomer].filter(Boolean).join(' ')
+            const crew = [dd.driver_name, car].filter(Boolean).join(' · ')
+            const cc = dd.crew_coords
+            const mapUrl = cc && cc.lat != null && cc.lon != null ? `https://maps.google.com/?q=${cc.lat},${cc.lon}` : null
+            return (
+              <>
+                {o.delivery_type !== 'pickup' && o.delivery_status && (
+                  <div className="flex gap-1.5"><span>🛵</span>
+                    <span>{o.delivery_status}{o.delivery_provider && o.delivery_provider !== 'own' ? ` · ${o.delivery_provider}` : ''}</span>
+                  </div>
+                )}
+                {crew && (
+                  <div className="flex gap-1.5"><span>🚕</span>
+                    <span>{crew}{dd.driver_phone ? <> · <a href={`tel:${dd.driver_phone}`} className="underline">{dd.driver_phone}</a></> : null}</span>
+                  </div>
+                )}
+                {mapUrl && (
+                  <div className="flex gap-1.5"><span>🗺</span>
+                    <a href={mapUrl} target="_blank" rel="noreferrer" className="underline">map</a>
+                  </div>
+                )}
+              </>
+            )
+          })()}
           {o.status_note && <div className="text-[11.5px] font-semibold text-[var(--mut)]">{o.status_note}</div>}
           {o.iiko_error && <div className="text-[11.5px] font-semibold text-red-600">iiko: {o.iiko_error}</div>}
           {o.iiko_order_id && <div className="text-[11px] font-semibold text-emerald-700">iiko ✓ {String(o.iiko_order_id).slice(0, 8)}</div>}
