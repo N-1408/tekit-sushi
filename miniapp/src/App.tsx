@@ -17,7 +17,7 @@ import AdminCats from './screens/admin/AdminCats'
 import AdminItemForm from './screens/admin/AdminItemForm'
 import AdminPromos from './screens/admin/AdminPromos'
 import { AdminShell, AdminGate } from './screens/admin/common'
-import { TabBar, ProductSheet, FloatingCart, ScrollTop, GiftProgress, useIsWide, useCartPanelOpen, setCartPanelOpen, useOrdersPanelOpen, setOrdersPanelOpen, useProfilePanelOpen, setProfilePanelOpen, IcX } from './components/ui'
+import { TabBar, ProductSheet, FloatingCart, ScrollTop, GiftProgress, useIsWide, useCartPanelOpen, setCartPanelOpen, useOrdersPanelOpen, setOrdersPanelOpen, useProfilePanelOpen, setProfilePanelOpen, IcX, IcChevL } from './components/ui'
 import Onboarding from './screens/Onboarding'
 import { useStore } from './lib/store'
 import { lockPageScroll } from './lib/scrolllock'
@@ -31,7 +31,8 @@ function CartDrawer() {
   const isWide = useIsWide()
   const loc = useLocation()
   const { t } = useStore()
-  React.useEffect(() => { setCartPanelOpen(false) }, [loc.pathname])
+  const [stage, setStage] = React.useState<'cart' | 'checkout'>('cart')
+  React.useEffect(() => { setCartPanelOpen(false); setStage('cart') }, [loc.pathname])
   /* Tana skrolli qulflanadi + Escape bilan yopiladi */
   React.useEffect(() => {
     if (!open || !isWide) return
@@ -56,11 +57,19 @@ function CartDrawer() {
       <aside role="dialog" aria-label={t.tabCart}
         className={`absolute right-0 top-0 bottom-0 w-[460px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] shrink-0">
-          <div className="text-[16px] font-extrabold">{t.tabCart}</div>
+          <div className="flex items-center gap-1 min-w-0">
+            {stage === 'checkout' && (
+              <button onClick={() => setStage('cart')} aria-label="back-cart"
+                className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors"><IcChevL s={16} /></button>
+            )}
+            <div className="text-[16px] font-extrabold">{stage === 'checkout' ? t.checkout : t.tabCart}</div>
+          </div>
           <button onClick={() => setCartPanelOpen(false)} aria-label="close-cart"
             className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors"><IcX s={15} /></button>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto">{open && <Cart variant="panel" />}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto">{open && (stage === 'checkout'
+          ? <Checkout variant="panel" onDone={() => { setCartPanelOpen(false); setOrdersPanelOpen(true) }} />
+          : <Cart variant="panel" onCheckout={() => setStage('checkout')} />)}</div>
       </aside>
     </div>
   )
@@ -115,7 +124,8 @@ function ProfileDrawer() {
   const isWide = useIsWide()
   const loc = useLocation()
   const { t } = useStore()
-  React.useEffect(() => { setProfilePanelOpen(false) }, [loc.pathname])
+  const [stage, setStage] = React.useState<'profile' | 'history'>('profile')
+  React.useEffect(() => { setProfilePanelOpen(false); setStage('profile') }, [loc.pathname])
   /* Tana skrolli qulflanadi + Escape bilan yopiladi */
   React.useEffect(() => {
     if (!open || !isWide) return
@@ -140,11 +150,19 @@ function ProfileDrawer() {
       <aside role="dialog" aria-label={t.tabProfile}
         className={`absolute right-0 top-0 bottom-0 w-[480px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] shrink-0">
-          <div className="text-[16px] font-extrabold">{t.tabProfile}</div>
+          <div className="flex items-center gap-1 min-w-0">
+            {stage === 'history' && (
+              <button onClick={() => setStage('profile')} aria-label="back-profile"
+                className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors"><IcChevL s={16} /></button>
+            )}
+            <div className="text-[16px] font-extrabold">{stage === 'history' ? t.historyTitle : t.tabProfile}</div>
+          </div>
           <button onClick={() => setProfilePanelOpen(false)} aria-label="close-profile"
             className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors"><IcX s={15} /></button>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto">{open && <Profile variant="panel" />}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto">{open && (stage === 'history'
+          ? <History variant="panel" onBack={() => setStage('profile')} />
+          : <Profile variant="panel" onHistory={() => setStage('history')} />)}</div>
       </aside>
     </div>
   )

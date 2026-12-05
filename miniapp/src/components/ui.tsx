@@ -1160,7 +1160,7 @@ export function Sheet({ open, onClose, title, children, foot }: {
   if (!open) return null
   const moving = drag || dy > 0
   return createPortal(
-    <div className="fixed inset-0 z-50">
+    <div className="fixed inset-0 z-[85]">
       {/* Fon: bosilgan joydan siljigan holda bo'shlatilsa yopilmaydi (skroll tasodifiy yopilish) */}
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
         onPointerDown={e => { bgDown.current = { x: e.clientX, y: e.clientY } }}
@@ -1172,9 +1172,9 @@ export function Sheet({ open, onClose, title, children, foot }: {
         }}
         style={{ opacity: Math.max(0, 1 - dy / 420), transition: drag ? 'none' : 'opacity .3s' }} />
       <div role="dialog" aria-modal="true"
-        className={`${!entered && !moving ? 'anim-sheet ' : ''}absolute left-0 right-0 bottom-0 bg-[var(--sheet)] rounded-t-[26px] max-h-[90dvh] flex flex-col shadow-[0_-20px_60px_rgba(10,15,50,.25)] overscroll-contain select-none lg:top-0 lg:animate-none lg:h-fit lg:w-[480px] lg:mx-auto lg:rounded-[26px] lg:shadow-[0_24px_60px_rgba(10,15,50,.3)]`}
+        className={`${!entered && !moving ? 'anim-sheet ' : ''}absolute left-0 right-0 bottom-0 bg-[var(--sheet)] rounded-t-[26px] max-h-[90dvh] flex flex-col shadow-[0_-20px_60px_rgba(10,15,50,.25)] overscroll-contain select-none tk-sheet-lg lg:animate-none`}
         style={{ transform: `translateY(${dy}px)`, transition: drag ? 'none' : 'transform .32s cubic-bezier(.32,.72,0,1)' }}>
-        <div onTouchStart={onDown} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onEnd}
+        <div className="tk-sheet-handle" onTouchStart={onDown} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onEnd}
           style={{ touchAction: 'none' }}>
           <div className="pt-2.5 pb-1">
             <div className="w-10 h-1.5 rounded-full bg-[var(--line2)] mx-auto" />
@@ -1655,7 +1655,7 @@ function DesktopProduct({ p, onClose }: { p: Product; onClose: () => void }) {
     }
   }, [onClose])
   return createPortal(
-    <div className="fixed inset-0 z-50">
+    <div className="fixed inset-0 z-[85]">
       <div className={`absolute inset-0 bg-black/55 transition-opacity duration-300 ${enter ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
       <div className="absolute inset-0 grid place-items-center p-6 pointer-events-none">
         <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={pName(p, m.lang)}
@@ -1897,7 +1897,7 @@ function ProductSheetMobile({ p, onClose }: { p: Product; onClose: () => void })
     }, 560)
   }
   return createPortal(
-    <div className="fixed inset-0 z-50">
+    <div className="fixed inset-0 z-[85]">
       <div
         onPointerDown={e => { bgDown.current = { x: e.clientX, y: e.clientY } }}
         onClick={e => {

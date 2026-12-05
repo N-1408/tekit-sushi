@@ -438,3 +438,18 @@ html[data-theme='dark'] .a-bad-text { color: #f87171; }
 
 /* admin panel: 6 ta tab bilan bir xil pill indikator */
 .tk-tab-pill-6 .tk-tab-ind { width: calc((100% - 14px) / 6); }
+
+/* Desktop (lg+): pastdan chiqadigan Sheet o'ng tomondagi yon panel ko'rinishida
+   ochiladi — keng ekranlardagi savat/buyurtmalar/profil panellari bilan bir xil til. */
+@media (min-width: 1024px) {
+  .tk-sheet-lg {
+    left: auto; top: 0; bottom: 0; height: 100%;
+    width: 460px; max-width: 94vw; max-height: none;
+    border-radius: 26px 0 0 26px;
+    border-left: 1px solid var(--line);
+    box-shadow: -24px 0 60px -30px rgba(0,0,0,.6);
+  }
+  .tk-sheet-lg .tk-sheet-handle { display: none; }
+  .tk-sheet-lg.anim-sheet { animation: sheetInR .32s cubic-bezier(.32,.72,0,1); }
+  @keyframes sheetInR { from { transform: translateX(100%) } to { transform: none } }
+}

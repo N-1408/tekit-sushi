@@ -4,14 +4,15 @@ import { fmt } from '../lib/money'
 import { TopBar, Empty } from '../components/ui'
 import { statusLabel, CHIP_STYLE } from './Orders'
 
-export default function History() {
+export default function History({ variant = 'page', onBack }: { variant?: 'page' | 'panel'; onBack?: () => void }) {
+  const panel = variant === 'panel'
   const { t, myOrders, refreshOrders, ordersLoaded } = useStore()
   React.useEffect(() => { refreshOrders() }, [])
   const arc = myOrders.filter((o: MyOrder) => ['done', 'cancelled'].includes(o.status))
 
   return (
-    <div className="pb-[calc(160px+var(--sab))] lg:pb-28">
-      <TopBar title={t.historyTitle} />
+    <div className={panel ? '' : 'pb-[calc(160px+var(--sab))] lg:pb-28'}>
+      {!panel && <TopBar title={t.historyTitle} />}
       {!ordersLoaded ? (
         <div className="px-4 mt-4 space-y-2.5" aria-hidden="true">
           {[0, 1, 2].map(i => <div key={i} className="skel h-[64px]" />)}

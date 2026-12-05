@@ -11,9 +11,10 @@ import { PickupModal, pickupSummary, branchLabel } from '../components/Fulfillme
 
 const Line = ({ label, children }: any) => <div><div className="text-[13px] font-bold text-[var(--mut2)] mb-1.5">{label}</div>{children}</div>
 
-export default function Checkout() {
+export default function Checkout({ variant = 'page', onBack, onDone }: { variant?: 'page' | 'panel'; onBack?: () => void; onDone?: () => void }) {
   const { t, lang, cart, myOrders, setLang, clearCart, user, saveUser, saveMyOrder, refreshOrders, mode, setMode, deliveryCfg, pickup, ff } = useStore()
   const nav = useNavigate()
+  const panel = variant === 'panel'
   const sum = cart.filter(l => l.q > 0).reduce((s, l) => s + l.q * l.price, 0)
   const last = myOrders[0]
   const [name, setName] = React.useState(last?.name || user?.name || '')
@@ -33,9 +34,9 @@ export default function Checkout() {
      avtomatik ravishda Buyurtmalar sahifasiga o'tadi. */
   React.useEffect(() => {
     if (!done) return
-    const tm = setTimeout(() => nav('/orders'), 2000)
+    const tm = setTimeout(() => { if (panel && onDone) onDone(); else nav('/orders') }, 2000)
     return () => clearTimeout(tm)
-  }, [done, nav])
+  }, [done, panel, onDone, nav])
   const [promoCode, setPromoCode] = React.useState('')
   const [promoPct, setPromoPct] = React.useState(0)
   const [promoMsg, setPromoMsg] = React.useState('')
@@ -184,22 +185,22 @@ export default function Checkout() {
   const input = "w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium outline-none focus:border-navy focus:ring-2 focus:ring-navy/10 placeholder:text-[var(--mut2)]"
 
   return (
-    <div className="pb-28">
+    <div className={panel ? 'pb-6' : 'pb-28'}>
       {/* Buyurtma yuborilayotganda umumiy yuklanish ekrani (ikki marta bosishdan ham saqlaydi) */}
       {busy && <LoadingScreen />}
-      <TopBar title={t.checkout} />
+      {!panel && <TopBar title={t.checkout} />}
       {done ? (
         <div className="px-4 pt-16 text-center lg:max-w-[560px] lg:mx-auto">
           <div className="tekit-pattern w-24 h-24 rounded-[26px] mx-auto grid place-items-center text-white shadow-lg"><IcCheck s={34} /></div>
           <h2 className="mt-4 text-[20px] font-extrabold">{t.orderPlaced}</h2>
           <p className="mt-1.5 text-[13.5px] text-[var(--mut2)] font-medium">{t.orderPlacedSub}</p>
           <div className="mt-4 inline-block bg-[var(--panel)] border border-navy-line rounded-xl px-4 py-2.5 text-[14px] font-extrabold">#{done.oid}</div>
-          <div className="mt-6"><BigButton onClick={() => nav('/orders')}>{t.tabOrders}</BigButton></div>
+          <div className="mt-6"><BigButton onClick={() => { if (panel && onDone) onDone(); else nav('/orders') }}>{t.tabOrders}</BigButton></div>
         </div>
       ) : (
         <>
-          <div className="lg:max-w-[1240px] lg:mx-auto lg:flex lg:gap-8 lg:items-start">
-          <div className="px-4 mt-4 space-y-3.5 lg:flex-1 lg:min-w-0 lg:px-0">
+          <div className={panel ? '' : 'lg:max-w-[1240px] lg:mx-auto lg:flex lg:gap-8 lg:items-start'}>
+          <div className={panel ? 'px-4 mt-4 space-y-3.5' : 'px-4 mt-4 space-y-3.5 lg:flex-1 lg:min-w-0 lg:px-0'}>
             <Line label={t.contactInfo}>
               <div className="flex flex-wrap gap-2">
                 <input className={input + ' flex-1 min-w-[168px]'} value={name} onChange={e => setName(e.target.value)} placeholder="Nurmuhammad" />
@@ -296,8 +297,8 @@ export default function Checkout() {
             <Line label={t.comment}><input className={input} value={note} onChange={e => setNote(e.target.value)} placeholder="…" /></Line>
 
           </div>
-            <div className="lg:w-[400px] lg:shrink-0 lg:sticky lg:top-4 lg:px-4 lg:mt-4">
-            <div className="mt-7 pt-6 border-t border-[var(--line)] lg:hidden" aria-hidden="true" />
+            <div className={panel ? 'px-4' : 'lg:w-[400px] lg:shrink-0 lg:sticky lg:top-4 lg:px-4 lg:mt-4'}>
+            <div className={panel ? 'mt-7 pt-6 border-t border-[var(--line)]' : 'mt-7 pt-6 border-t border-[var(--line)] lg:hidden'} aria-hidden="true" />
             <div className="bg-[var(--panel)] border border-navy-line rounded-[18px] p-4">
               {mode && (
                 <div className="mb-2.5 pb-2.5 border-b border-[var(--line)] space-y-1">
@@ -338,7 +339,7 @@ export default function Checkout() {
 
             {outside && <div className="mt-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-[13.5px] font-semibold text-[var(--ink)] leading-snug">{t.delCoverageOut}</div>}
             {err && <div className="text-[14px] font-bold text-red-500 text-center">{err}</div>}
-          <div className="px-4 mt-5 lg:px-0">
+          <div className={panel ? 'px-4 mt-5' : 'px-4 mt-5 lg:px-0'}>
             <BigButton disabled={!valid || busy} onClick={submit}>{busy ? '…' : t.confirmOrder}</BigButton>
           </div>
           </div>

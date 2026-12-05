@@ -48,7 +48,7 @@ function ExtraSection({ title, items, lang, t }: { title: string; items: Product
   )
 }
 
-export default function Cart({ variant = 'page' }: { variant?: 'page' | 'panel' }) {
+export default function Cart({ variant = 'page', onCheckout }: { variant?: 'page' | 'panel'; onCheckout?: () => void }) {
   const panel = variant === 'panel'
   const { t, lang, cart, setQty, clearCart, openP, myOrders, products, cats, add, mode, pickup, ff, deliveryCfg, user } = useStore()
   const nav = useNavigate()
@@ -237,7 +237,7 @@ export default function Cart({ variant = 'page' }: { variant?: 'page' | 'panel' 
             <div className="flex justify-between text-[16px] font-extrabold"><span>{t.total}</span><span>{fmt(sum + fee)} UZS</span></div>
           </div>
           <div className={panel ? 'px-4 mt-4 flex flex-col gap-2.5' : 'px-4 mt-4 flex flex-col gap-2.5 lg:px-0'}>
-            <div className={panel ? '' : 'hidden lg:block'}><BigButton onClick={() => { haptic(); nav('/checkout') }}>{t.checkout} · {fmt(sum)}</BigButton></div>
+            <div className={panel ? '' : 'hidden lg:block'}><BigButton onClick={() => { haptic(); if (panel && onCheckout) onCheckout(); else nav('/checkout') }}>{t.checkout} · {fmt(sum)}</BigButton></div>
           </div>
           </div>
           </div>

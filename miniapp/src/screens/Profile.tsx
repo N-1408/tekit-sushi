@@ -12,7 +12,7 @@ const ROW_ICON: Record<string, React.ReactNode> = {
   about: <IcInfo s={21} />,
 }
 
-export default function Profile({ variant = 'page' }: { variant?: 'page' | 'panel' }) {
+export default function Profile({ variant = 'page', onHistory }: { variant?: 'page' | 'panel'; onHistory?: () => void }) {
   const { t, lang, myOrders, favs, role, user, openOb, ff } = useStore()
   const nav = useNavigate()
   const [sheet, setSheet] = React.useState<null | 'branches' | 'contacts' | 'delivery' | 'about'>(null)
@@ -118,7 +118,7 @@ export default function Profile({ variant = 'page' }: { variant?: 'page' | 'pane
           </div>
         ) : null}
 
-        <button onClick={() => nav('/history')}
+        <button onClick={() => { if (panel && onHistory) onHistory(); else nav('/history') }}
           className="mt-4 w-full bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 py-3.5 flex items-center gap-3.5 active:bg-navy-soft transition-colors"
         >
           <span className="text-[var(--mut2)]">
