@@ -2,7 +2,7 @@ import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore, type MyOrder } from '../lib/store'
 import { fmt } from '../lib/money'
-import { TopBar, Empty, BigButton, IcNavOrders, IcTruck } from '../components/ui'
+import { TopBar, Empty, BigButton, IcNavOrders, IcTruck, setOrdersPanelOpen } from '../components/ui'
 import { haptic } from '../lib/tg'
 import { branchLabel, pickupWhenText } from '../components/Fulfillment'
 
@@ -162,8 +162,7 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
         </span>
         <button
           onClick={() => { haptic(); setView(v => (v === 'active' ? 'archive' : 'active')) }}
-          disabled={view === 'active' ? arc.length === 0 : act.length === 0}
-          className="press text-[13.5px] font-extrabold text-[var(--acc)] disabled:opacity-40 transition-opacity"
+          className="press text-[13.5px] font-extrabold text-[var(--acc)] transition-opacity"
         >
           {view === 'active' ? t.archive : t.active}
         </button>
@@ -176,13 +175,13 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
         myOrders.length === 0 ? (
           <div className="px-4">
             <Empty icon={<IcNavOrders s={40} />} title={t.noOrders} sub={t.noOrdersSub}
-              action={<BigButton onClick={() => nav('/')}>{t.toMenu}</BigButton>} />
+              action={<BigButton onClick={() => { if (panel) setOrdersPanelOpen(false); nav('/') }}>{t.toMenu}</BigButton>} />
           </div>
         ) : act.length === 0 ? (
           <div className="px-4">
             <Empty icon={<IcTruck s={40} />} title={t.noActive}
               sub={arc.length > 0 ? t.ordersInProfile : t.noActiveSub}
-              action={<BigButton onClick={() => nav('/')}>{t.toMenu}</BigButton>} />
+              action={<BigButton onClick={() => { if (panel) setOrdersPanelOpen(false); nav('/') }}>{t.toMenu}</BigButton>} />
           </div>
         ) : (
           <div className={panel ? 'px-4 mt-4 space-y-3' : 'px-4 mt-4 space-y-3 anim-up lg:max-w-[1240px] lg:mx-auto lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0'}>
@@ -192,7 +191,7 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
       ) : arc.length === 0 ? (
         <div className="px-4">
           <Empty icon={<IcNavOrders s={40} />} title={t.noArchive} sub={t.noArchiveSub}
-            action={<BigButton onClick={() => nav('/')}>{t.toMenu}</BigButton>} />
+            action={<BigButton onClick={() => { if (panel) setOrdersPanelOpen(false); nav('/') }}>{t.toMenu}</BigButton>} />
         </div>
       ) : (
         <div className={panel ? 'px-4 mt-4 space-y-3' : 'px-4 mt-4 space-y-3 anim-up lg:max-w-[1240px] lg:mx-auto lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0'}>

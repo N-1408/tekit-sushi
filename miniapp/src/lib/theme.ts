@@ -13,7 +13,7 @@
  * Telegram tashqarisida (mustaqil sayt): brauzer sozlamasi
  * (prefers-color-scheme) asos bo'ladi. Foydalanuvchining qo'lda tanlovi
  * ('tk-theme') har doim ustun turadi. */
-import { TGA } from './tg'
+import { TGA, setTgHeaderColor, setTgBottomBarColor } from './tg'
 
 export type ThemeMode = 'dark' | 'light'
 export const THEME_BG: Record<ThemeMode, string> = { dark: '#0F1720', light: '#F6F7FB' }
@@ -92,10 +92,9 @@ export function applyTheme(t: ThemeMode) {
   const hdr = HEADER_BG[t]
   try {
     const chrome = chromeColor(t)
-    TGA?.setHeaderColor?.(mobile ? hdr : chrome)
-    TGA?.setBackgroundColor?.(mobile ? hdr : chrome)
+    setTgHeaderColor(mobile ? hdr : chrome)
     // Telegram-native pastki bar: mavjud bo'lsa (yangi klientlar) tema bilan birga yangilanadi.
-    TGA?.setBottomBarColor?.(chrome)
+    setTgBottomBarColor(chrome)
   } catch {}
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) meta.setAttribute('content', mobile ? hdr : THEME_BG[t])

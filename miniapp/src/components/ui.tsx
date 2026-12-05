@@ -5,7 +5,7 @@ import { lockPageScroll } from '../lib/scrolllock'
 import { useStore, pName, pImg, isSpicy, type Product } from '../lib/store'
 import { fmt, fmtWeight } from '../lib/money'
 import { pDesc } from '../lib/store'
-import { haptic, useNativeBack, tgUser, currentTheme, subscribeTheme, changeTheme, type ThemeMode, TGA, hasNativeBack } from '../lib/tg'
+import { haptic, useNativeBack, tgUser, currentTheme, subscribeTheme, changeTheme, type ThemeMode, TGA, hasNativeBack, isTelegramDesktop } from '../lib/tg'
 import { beginAddToCartAnim, flyProductToCart } from '../lib/addAnim'
 import { AnimatedThemeToggler } from './magicui/animated-theme-toggler'
 import MapPicker from './MapPicker'
@@ -1262,8 +1262,12 @@ export function StatusChip({ status, label }: { status: string; label: string })
 
 /* ---------- navigatsiya uchun keng ekran aniqlash (md+: push-sidebar zona) ---------- */
 export function useIsWide() {
-  const [w, setW] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width:768px)').matches)
+  /* Telegram Desktop ilovasida (tdesktop/macos/windows/linux) har doim
+     desktop joylashuv: birinchi yuklanishda ham (viewport kengayishidan
+     oldin ham). Oddiy brauzerda esa ekranning haqiqiy kengligi. */
+  const [w, setW] = useState(() => typeof window !== 'undefined' && (isTelegramDesktop() || window.matchMedia('(min-width:768px)').matches))
   useEffect(() => {
+    if (isTelegramDesktop()) { setW(true); return }
     const m = window.matchMedia('(min-width:768px)')
     const f = () => setW(m.matches)
     m.addEventListener ? m.addEventListener('change', f) : m.addListener(f)
@@ -2091,6 +2095,7 @@ export function FloatingCart() {
 export function ScrollTop() {
   const [show, setShow] = useState(false)
   const loc = useLocation()
+  const isWide = useIsWide()
   useEffect(() => {
     const fn = () => setShow(window.scrollY > 480)
     window.addEventListener('scroll', fn, { passive: true })
@@ -2098,6 +2103,9 @@ export function ScrollTop() {
     return () => window.removeEventListener('scroll', fn)
   }, [loc.pathname])
   if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout')) return null
+  /* Desktopda menyudagi "Savatga" tugmalarini yopib qo'ymasin: keng ekranda
+     skrolltugma ortiqcha (sahifa tepasi + skroll qirrasi bor). */
+  if (isWide) return null
   if (!show) return <span className="floating-quick w-[var(--float-size)] h-[var(--float-size)] shrink-0" aria-hidden="true" />
   return (
     <button onClick={() => {

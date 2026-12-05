@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStore, pName, pImg, isSpicy, type Product, type ModPick } from '../lib/store'
 import { fmt } from '../lib/money'
 import { haptic } from '../lib/tg'
-import { TopBar, Qty, Empty, BigButton, IcX, IcStore, IcPlus, IcTruck, IcBin, IcBag, QtyStepper, SpicyBadge } from '../components/ui'
+import { TopBar, Qty, Empty, BigButton, IcX, IcStore, IcPlus, IcTruck, IcBin, IcBag, QtyStepper, SpicyBadge, setCartPanelOpen } from '../components/ui'
 import { pickupSummary } from '../components/Fulfillment'
 
 /* Savatdagi "qoshimcha qoshish" zonalari: faqat Souslar va Ichimliklar —
@@ -59,6 +59,9 @@ export default function Cart({ variant = 'page', onCheckout }: { variant?: 'page
   React.useEffect(() => { if (panel) return; const el = document.scrollingElement || document.documentElement; el.scrollTop = 0 }, [])
   const lines = cart.filter(l => l.q > 0)
   const sum = lines.reduce((s, l) => s + l.q * (l.price + (l.modsPrice || 0)), 0)
+  /* Sarlavhadagi son DONA hisobida: 2 dona bir mahsulot = "2 ta mahsulot"
+     (avval qatorlar soni chiqardi: 2 dona = "1 ta" xato ko'rsatkichi edi). */
+  const nItems = lines.reduce((s, l) => s + l.q, 0)
 
   /* Bepul yetkazib berish holati: navbar iconidagi halqa bilan bir xil mantiq. */
   const threshold = deliveryCfg?.threshold || 200000
@@ -137,11 +140,12 @@ export default function Cart({ variant = 'page', onCheckout }: { variant?: 'page
           <Empty icon={<IcBag s={42} />} title={t.cartEmpty} sub={t.cartEmptySub}
             action={
               <div className="flex flex-col gap-2.5 w-full">
-                <BigButton onClick={() => nav('/')}>{t.toMenu}</BigButton>
+                <BigButton onClick={() => { if (panel) setCartPanelOpen(false); nav('/') }}>{t.toMenu}</BigButton>
                 {myOrders[0]?.items?.length ? (
                   <button onClick={() => {
                     haptic()
                     for (const it of myOrders[0].items) { const p = products.find(x => x.id === it.id); if (p) add(it.id, it.q) }
+                    if (panel) setCartPanelOpen(false)
                     nav('/')
                   }} className="press py-2.5 rounded-xl bg-navy-soft text-[var(--acc)] text-[13px] font-bold">{t.repeatOrder}</button>
                 ) : null}
@@ -152,7 +156,7 @@ export default function Cart({ variant = 'page', onCheckout }: { variant?: 'page
         <>
           {/* Sarlavha qatori: mahsulot soni chapda, "Tozalash" o'ngda. */}
           <div className="px-4 mt-4 flex items-center justify-between lg:max-w-[1240px] lg:mx-auto lg:px-0">
-            <div className="text-[13px] font-bold text-[var(--mut2)]">{t.cartLive.replace('{n}', String(lines.length))}</div>
+            <div className="text-[13px] font-bold text-[var(--mut2)]">{t.cartLive.replace('{n}', String(nItems))}</div>
             <button onClick={() => { haptic('light'); clearCart() }}
               className="press text-[12.5px] font-bold text-[var(--mut2)] active:text-red-500">{t.clearCart}</button>
           </div>

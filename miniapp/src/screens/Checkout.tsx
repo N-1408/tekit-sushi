@@ -5,6 +5,7 @@ import { API_BASE } from '../lib/api'
 import { fmt } from '../lib/money'
 import { haptic } from '../lib/tg'
 import { TopBar, BigButton, IcTruck, IcCheck, IcPin, IcStore, IcChevR, IcCash, IcCard } from '../components/ui'
+import OtpModal from '../components/OtpModal'
 import MapPicker from '../components/MapPicker'
 import { LoadingScreen } from '../components/status'
 import { PickupModal, pickupSummary, branchLabel } from '../components/Fulfillment'
@@ -12,7 +13,7 @@ import { PickupModal, pickupSummary, branchLabel } from '../components/Fulfillme
 const Line = ({ label, children }: any) => <div><div className="text-[13px] font-bold text-[var(--mut2)] mb-1.5">{label}</div>{children}</div>
 
 export default function Checkout({ variant = 'page', onBack, onDone }: { variant?: 'page' | 'panel'; onBack?: () => void; onDone?: () => void }) {
-  const { t, lang, cart, myOrders, setLang, clearCart, user, saveUser, saveMyOrder, refreshOrders, mode, setMode, deliveryCfg, pickup, ff } = useStore()
+  const { t, lang, cart, myOrders, setLang, clearCart, user, saveUser, saveMyOrder, refreshOrders, mode, setMode, deliveryCfg, pickup, ff, cust, setCust } = useStore()
   const nav = useNavigate()
   const panel = variant === 'panel'
   const sum = cart.filter(l => l.q > 0).reduce((s, l) => s + l.q * l.price, 0)
@@ -126,10 +127,28 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
     setPromoBusy(false)
   }
 
+  const [otpOpen, setOtpOpen] = React.useState(false)
+
+  /* Tasdiqlangan mijoz keldi: ism/telefonni oldindan to'ldiramiz */
+  React.useEffect(() => {
+    if (!cust) return
+    setPhoneD(digitsOf(cust.phone))
+    if (!name.trim()) setName(cust.name || name)
+  }, [cust?.phone, cust?.name])
+
   const pickOk = !!(pickup && pickup.branch && (pickup.asap || (pickup.date && pickup.time)))
   const valid = name.trim().length > 1 && phoneD.length === 9 && !!mode && !outside && (mode === 'pickup' ? pickOk : addr.trim().length > 4)
 
   async function submit() {
+    /* Telefon hali tasdiqlanmagan: avval SMS kod (bir marta), keyin buyurtma */
+    if (!cust && phoneD.length === 9) {
+      setOtpOpen(true)
+      return
+    }
+    doPlace()
+  }
+
+  async function doPlace() {
     setBusy(true); setErr('')
     // Idempotentlik: bir urinish = bitta ref; xato bo'lsa xuddi shu ref bilan qayta uriniladi
     if (!idemRef.current) {
@@ -354,6 +373,15 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
         t={t}
       />
       <PickupModal open={pickOpen} onClose={() => setPickOpen(false)} />
+
+      {/* SMS OTP: birinchi buyurtmada telefonni bir marta tasdiqlash */}
+      <OtpModal
+        open={otpOpen}
+        onClose={() => setOtpOpen(false)}
+        phoneD={phoneD}
+        name={name.trim()}
+        onVerified={(c) => { setCust(c); haptic('medium'); doPlace() }}
+      />
     </div>
   )
 }

@@ -2,17 +2,19 @@ export const fmt = (n: number) => Number(n).toLocaleString('ru-RU').replace(/\u0
 export const sum = (n: number) => `${fmt(n)} so'm`
 export const uzs = (n: number) => `${fmt(n)} UZS`
 
-/* Vazn matni: iiko grammda beradi. 999 dan katta bo'lsa kilogrammga
-   o'tkazamiz (1200 -> "1,2 kg", 1000 -> "1 kg"), 1 dan kichik kasr
-   qiymatni ham kg deb o'qiymiz (0.25 -> "0,25 kg"). Raqam bo'lmasa
-   qo'yilgan matnni o'zgartirmaymiz. */
+/* Vazn matni: iiko bazada ikki xilda yozilgan — gunkan/rollar grammda
+   (260, 350), to'plamlar (setlar) esa kilogrammda (1.8, 2, 3) va ayrimlari
+   umuman 0. Shuning uchun: 10 dan kichik musbat qiymat KG deb o'qiladi
+   (Set Tuna 1.8 -> 1800 g), 0 va manimsiz qiymat umuman KO'RSATILMAYDI
+   ("2 g"/"0 g" xato ko'rsatkichlari shu tufayli edi). 999 dan katta
+   grammlar kilogrammga o'tkaziladi (1200 -> "1,2 kg"). */
 export const fmtWeight = (w?: string | null): string => {
   const s = (w || '').trim()
   if (!s) return ''
   const n = parseFloat(s.replace(',', '.'))
-  if (!isFinite(n) || n <= 0) return s
+  if (!isFinite(n) || n <= 0) return ''
   const kg = (v: number) => `${v.toFixed(2).replace(/\.?0+$/, '').replace('.', ',')} kg`
+  if (n < 10) return kg(n)
   if (n > 999) return kg(n / 1000)
-  if (n < 1) return kg(n)
   return `${Math.round(n)} g`
 }

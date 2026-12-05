@@ -115,3 +115,26 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   window_start TIMESTAMPTZ NOT NULL DEFAULT now(),
   count        INT NOT NULL DEFAULT 0
 );
+
+-- ============ mijozlar (telefon OTP orqali, mini app + veb) ============
+CREATE TABLE IF NOT EXISTS customers (
+  id           BIGSERIAL PRIMARY KEY,
+  phone        TEXT UNIQUE NOT NULL,
+  name         TEXT,
+  tg_id        BIGINT,
+  verified_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at   TIMESTAMPTZ DEFAULT now(),
+  last_seen_at TIMESTAMPTZ DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS customers_tg_id_idx ON customers (tg_id);
+
+CREATE TABLE IF NOT EXISTS otp_codes (
+  phone        TEXT PRIMARY KEY,
+  code_hash    TEXT NOT NULL,
+  expires_at   TIMESTAMPTZ NOT NULL,
+  attempts     INT DEFAULT 0,
+  requested_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id BIGINT;
+ALTER TABLE bot_users ADD COLUMN IF NOT EXISTS phone_verified_at TIMESTAMPTZ;

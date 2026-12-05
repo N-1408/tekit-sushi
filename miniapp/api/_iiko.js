@@ -161,6 +161,20 @@ export async function externalMenuCatalog(orgIds) {
      itemsGroups birga bo'ladi (itemCategories bo'sh/ma'lumot yo'q), v3'da
      faqat itemsGroups. Qaysi manba ko'p ishlaydigan element berishini
      o'lchaymiz va o'shani tanlaymiz. */
+/* iiko maydonlarini UI qoidalariga moslab yozamiz:
+   - emoji (🌶 va b.) nom/tavsifga tushib qolsa tozalanadi;
+   - vazn ikki xil yozilgan: gunkan/rollar grammda (260), setlar kilogrammda
+     (1.8, 2, 3), ba'zilari 0. 10 dan kichik musbat qiymat KG deb o'qiladi
+     (grammga o'tkaziladi), 0/manimsiz esa saqlanmaydi. */
+const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}]/gu;
+const cleanText = (s) => String(s == null ? '' : s).replace(EMOJI_RE, '').replace(/\s{2,}/g, ' ').trim();
+const normWeight = (w) => {
+  if (w == null) return undefined;
+  const n = parseFloat(String(w).replace(',', '.'));
+  if (!isFinite(n) || n <= 0) return undefined;
+  if (n < 10) return String(Math.round(n * 1000));
+  return String(Math.round(n));
+};
   const usable = (x) => x && (x.productId || x.id || x.itemId) && x.name;
   const catRaw = Array.isArray(d && d.itemGroups) ? d.itemGroups : (Array.isArray(d && d.itemCategories) ? d.itemCategories : []);
   const catYield = catRaw.reduce((n, c) => n + (Array.isArray(c && (c.items || c.itemList)) ? (c.items || c.itemList).filter(usable).length : 0), 0);
@@ -178,8 +192,8 @@ export async function externalMenuCatalog(orgIds) {
       const img = x.buttonImageUrl || x.imageUrl || (sz && (sz.buttonImageUrl || sz.imageUrl)) || null;
       return {
         id: String(pid),
-        name: x.name,
-        description: x.description || '',
+        name: cleanText(x.name),
+        description: cleanText(x.description || ''),
         isAvailable: x.isAvailable !== false,
         imageUrl: img,
         buttonImageUrl: img,
@@ -187,7 +201,7 @@ export async function externalMenuCatalog(orgIds) {
           isDefault: true,
           imageUrl: sz ? (sz.buttonImageUrl || sz.imageUrl) : null,
           buttonImageUrl: sz ? sz.buttonImageUrl : null,
-          weight: sz && sz.weight != null ? sz.weight : undefined,
+          weight: normWeight(sz && sz.weight),
           nutritions: sz && Array.isArray(sz.nutritions) && sz.nutritions.length ? sz.nutritions.map((n2) => ({ type: n2.type, value: n2.value })) : undefined,
           prices: price != null ? [{ price }] : [],
         }],
@@ -206,7 +220,7 @@ export async function externalMenuCatalog(orgIds) {
   const groups = [], products = [];
   for (const c of cats) {
     if (!c || !c.id) continue;
-    groups.push({ groupId: c.id, name: c.name || '', imageUrl: c.imageUrl || null });
+    groups.push({ groupId: c.id, name: cleanText(c.name || ''), imageUrl: c.imageUrl || null });
     const items = (Array.isArray(c.items) && c.items.length) ? c.items : (Array.isArray(c.itemList) ? c.itemList : []);
     for (const it of items) {
       if (!it || !(it.id || it.itemId) || !it.name) continue;
@@ -218,8 +232,8 @@ export async function externalMenuCatalog(orgIds) {
       const mods = Array.isArray(sz && sz.itemModifierGroups) ? sz.itemModifierGroups : [];
       products.push({
         productId: String(it.id || it.itemId),
-        name: it.name,
-        description: it.description || '',
+        name: cleanText(it.name),
+        description: cleanText(it.description || ''),
         parentGroupId: c.id,
         iikoImages: (() => {
           const set = new Set();
@@ -231,7 +245,7 @@ export async function externalMenuCatalog(orgIds) {
           return [...set];
         })(),
         imageUrl: it.imageUrl || it.buttonImageUrl || (sz && (sz.imageUrl || sz.buttonImageUrl || (sz.buttonImage && sz.buttonImage.url))) || c.buttonImageUrl || c.imageUrl || null,
-        weight: sz && sz.weight != null ? sz.weight : undefined,
+        weight: normWeight(sz && sz.weight),
         nutritions: sz && Array.isArray(sz.nutritions) && sz.nutritions.length ? sz.nutritions : undefined,
         type: 'DISH',
         isDeleted: false,

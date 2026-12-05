@@ -93,3 +93,36 @@ export async function adminAccessDecide(tgId: number, approve: boolean): Promise
   const j = await r.json().catch(() => ({ ok: false }))
   return j.ok === true
 }
+
+/* ---------- Mijoz autentifikatsiyasi: telefon + SMS OTP ---------- */
+export type Cust = { phone: string; name: string | null }
+
+/* Cookie orqali joriy mijoz (yo'q bo'lsa null). Telefon bir marta
+   tasdiqlangandan keyin 180 kun so'ralmaydi. */
+export async function custMe(): Promise<Cust | null> {
+  const r = await fetch(`${API_BASE}/api/customer?type=me`)
+  if (!r.ok) return null
+  const j = await r.json().catch(() => ({} as any))
+  return (j?.customer as Cust) || null
+}
+
+/* 9 ta raqam (901234567). {ok, wait, dev_code?} yoki {code} xato bilan throw. */
+export async function custOtpRequest(phoneD: string): Promise<{ ok: boolean; wait?: number; dev_code?: string }> {
+  const r = await fetch(`${API_BASE}/api/customer?type=otp-request`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ phone: phoneD }),
+  })
+  const j = await r.json().catch(() => ({} as any))
+  if (!r.ok || !j.ok) throw Object.assign(new Error(j?.error || 'fail'), { code: j?.error, retry: j?.retry })
+  return j
+}
+
+export async function custOtpVerify(phoneD: string, code: string, name?: string): Promise<Cust> {
+  const r = await fetch(`${API_BASE}/api/customer?type=otp-verify`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ phone: phoneD, code, name }),
+  })
+  const j = await r.json().catch(() => ({} as any))
+  if (!r.ok || !j.ok) throw Object.assign(new Error(j?.error || 'fail'), { code: j?.error })
+  return j.customer as Cust
+}

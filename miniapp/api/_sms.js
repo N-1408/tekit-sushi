@@ -27,7 +27,7 @@ export async function sendSms(phone, text) {
       const r = await fetch('https://notify.eskiz.uz/api/message/sms/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ mobile_phone: String(phone).replace(/^\+?998/, ''), message: text, from: '4545' }),
+        body: JSON.stringify({ mobile_phone: String(phone).replace(/^\+?998/, ''), message: text, from: (process.env.ESKIZ_FROM || '4545') }),
       });
       return { provider, sent: r.ok };
     } catch (e) {

@@ -1,0 +1,96 @@
+// Mijoz sessiyasi va telefon normalizatsiyasi (Eskiz OTP oqimi uchun).
+// Sessiya: imzolangan cookie (HMAC-SHA256), admin sessiyasidan alohida
+// cookie va maxfiy kalit bilan (tk-cust). Uzoq muddat: telefon bir marta
+// tekshiriladi, keyin qaytib kelganda so'ralmaydi.
+import crypto from 'crypto';
+import { getPool } from './_db.js';
+
+const SECRET =
+  process.env.CUSTOMER_SESSION_SECRET ||
+  process.env.ADMIN_SESSION_SECRET ||
+  process.env.TELEGRAM_WEBHOOK_SECRET ||
+  process.env.BOT_TOKEN ||
+  '';
+
+export const CUST_COOKIE = 'tk-cust';
+const MAX_AGE = 180 * 24 * 3600; // 180 kun: "telefon faqat bir marta tekshiriladi"
+
+/* +998 90 123 45 67 / 998901234567 / 901234567 -> 998901234567.
+   Noto'g'ri bo'lsa null. */
+export function normPhone(v) {
+  let d = String(v || '').replace(/\D/g, '');
+  if (d.startsWith('998')) d = d.slice(3);
+  if (d.length !== 9 || !/^[2-9]\d{8}$/.test(d)) return null;
+  return '998' + d;
+}
+
+function sign(payload) {
+  return crypto.createHmac('sha256', SECRET).update(payload).digest('base64url');
+}
+
+export function custEnabled() { return !!SECRET; }
+
+export function makeCustToken(phone) {
+  const payload = Buffer.from(JSON.stringify({ ph: phone, exp: Math.floor(Date.now() / 1000) + MAX_AGE })).toString('base64url');
+  return `${payload}.${sign(payload)}`;
+}
+
+export function readCust(req) {
+  if (!SECRET) return null;
+  const raw = String(req.headers.cookie || '');
+  const m = raw.match(new RegExp(`(?:^|;\\s*)${CUST_COOKIE}=([^;]+)`));
+  if (!m) return null;
+  const [payload, sig] = String(m[1]).split('.');
+  if (!payload || !sig) return null;
+  const a = Buffer.from(sig), b = Buffer.from(sign(payload));
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const d = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!d?.ph || !d?.exp || Date.now() / 1000 > Number(d.exp)) return null;
+    return { phone: d.ph };
+  } catch { return null; }
+}
+
+function cookieHeader(token, maxAge, secure) {
+  const base = `${CUST_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
+  return secure ? `${base}; Secure` : base;
+}
+export function custCookieHeader(token, secure = true) { return cookieHeader(token, MAX_AGE, secure); }
+export function custClearHeader(secure = true) { return cookieHeader('', 0, secure); }
+
+/* Kodni tekshirish uchun bir xil hash: sha256(kod:telefon:kalit) */
+export function otpHash(code, phone) {
+  return crypto.createHash('sha256').update(`${code}:${phone}:${SECRET || 'dev'}`).digest('hex');
+}
+
+/* 6 xonali tasodifiy kod (crypto.randomBytes asosida) */
+export function genOtp() {
+  const bytes = crypto.randomBytes(6);
+  let s = '';
+  for (const b of bytes) s += (b % 10);
+  return s.slice(0, 6);
+}
+
+let ensured;
+export function ensureCustomerTables() {
+  if (!ensured) {
+    const pool = getPool();
+    ensured = pool ? pool.query(
+      `CREATE TABLE IF NOT EXISTS customers (
+         id BIGSERIAL PRIMARY KEY, phone TEXT UNIQUE NOT NULL, name TEXT, tg_id BIGINT,
+         verified_at TIMESTAMPTZ NOT NULL DEFAULT now(), created_at TIMESTAMPTZ DEFAULT now(),
+         last_seen_at TIMESTAMPTZ DEFAULT now());
+       CREATE INDEX IF NOT EXISTS customers_tg_id_idx ON customers (tg_id);
+       CREATE TABLE IF NOT EXISTS otp_codes (
+         phone TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL,
+         attempts INT DEFAULT 0, requested_at TIMESTAMPTZ NOT NULL DEFAULT now());
+       ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id BIGINT;
+       ALTER TABLE bot_users ADD COLUMN IF NOT EXISTS phone_verified_at TIMESTAMPTZ;`
+    ).then(() => true).catch(e => {
+      console.error('customer ensure', e?.message);
+      ensured = undefined;
+      return false;
+    }) : Promise.resolve(false);
+  }
+  return ensured;
+}

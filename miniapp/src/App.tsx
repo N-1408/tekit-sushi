@@ -44,18 +44,18 @@ function CartDrawer() {
   /* Native BackButton: panelni yopadi (useNativeBack history.back() emas) */
   React.useEffect(() => {
     if (!open || !isWide) return
+    if (!hasNativeBack()) return
     const bb = TGA?.BackButton as any
-    if (!bb?.show) return
     const close = () => setCartPanelOpen(false)
     try { bb.onClick(close); bb.show() } catch {}
     return () => { try { bb.offClick?.(close); bb.hide() } catch {} }
   }, [open, isWide])
   if (!isWide) return null
   return (
-    <div className={`fixed inset-0 z-[80] ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open || undefined}>
-      <div className={`absolute inset-0 bg-black/45 motion-safe:transition-opacity motion-safe:duration-300 ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setCartPanelOpen(false)} />
+    <div className={`fixed inset-0 z-[80] pointer-events-none ${open ? '' : 'invisible'}`} aria-hidden={!open || undefined}>
+      <div className={`absolute inset-0 bg-black/45 pointer-events-none motion-safe:transition-opacity motion-safe:duration-300 ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setCartPanelOpen(false)} />
       <aside role="dialog" aria-label={t.tabCart}
-        className={`absolute right-0 top-0 bottom-0 w-[460px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
+        className={`pointer-events-auto absolute right-0 top-0 bottom-0 w-[460px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] shrink-0">
           <div className="flex items-center gap-1 min-w-0">
             {stage === 'checkout' && !hasNativeBack() && (
@@ -94,18 +94,18 @@ function OrdersDrawer() {
   /* Native BackButton: panelni yopadi (useNativeBack history.back() emas) */
   React.useEffect(() => {
     if (!open || !isWide) return
+    if (!hasNativeBack()) return
     const bb = TGA?.BackButton as any
-    if (!bb?.show) return
     const close = () => setOrdersPanelOpen(false)
     try { bb.onClick(close); bb.show() } catch {}
     return () => { try { bb.offClick?.(close); bb.hide() } catch {} }
   }, [open, isWide])
   if (!isWide) return null
   return (
-    <div className={`fixed inset-0 z-[80] ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open || undefined}>
-      <div className={`absolute inset-0 bg-black/45 motion-safe:transition-opacity motion-safe:duration-300 ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setOrdersPanelOpen(false)} />
+    <div className={`fixed inset-0 z-[80] pointer-events-none ${open ? '' : 'invisible'}`} aria-hidden={!open || undefined}>
+      <div className={`absolute inset-0 bg-black/45 pointer-events-none motion-safe:transition-opacity motion-safe:duration-300 ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setOrdersPanelOpen(false)} />
       <aside role="dialog" aria-label={t.tabOrders}
-        className={`absolute right-0 top-0 bottom-0 w-[560px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
+        className={`pointer-events-auto absolute right-0 top-0 bottom-0 w-[560px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] shrink-0">
           <div className="text-[16px] font-extrabold">{t.tabOrders}</div>
           <button onClick={() => setOrdersPanelOpen(false)} aria-label="close-orders"
@@ -137,18 +137,18 @@ function ProfileDrawer() {
   /* Native BackButton: panelni yopadi */
   React.useEffect(() => {
     if (!open || !isWide) return
+    if (!hasNativeBack()) return
     const bb = TGA?.BackButton as any
-    if (!bb?.show) return
     const close = () => setProfilePanelOpen(false)
     try { bb.onClick(close); bb.show() } catch {}
     return () => { try { bb.offClick?.(close); bb.hide() } catch {} }
   }, [open, isWide])
   if (!isWide) return null
   return (
-    <div className={`fixed inset-0 z-[80] ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open || undefined}>
-      <div className={`absolute inset-0 bg-black/45 motion-safe:transition-opacity motion-safe:duration-300 ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setProfilePanelOpen(false)} />
+    <div className={`fixed inset-0 z-[80] pointer-events-none ${open ? '' : 'invisible'}`} aria-hidden={!open || undefined}>
+      <div className={`absolute inset-0 bg-black/45 pointer-events-none motion-safe:transition-opacity motion-safe:duration-300 ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setProfilePanelOpen(false)} />
       <aside role="dialog" aria-label={t.tabProfile}
-        className={`absolute right-0 top-0 bottom-0 w-[480px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
+        className={`pointer-events-auto absolute right-0 top-0 bottom-0 w-[480px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] shrink-0">
           <div className="flex items-center gap-1 min-w-0">
             {stage === 'history' && !hasNativeBack() && (
@@ -210,7 +210,7 @@ function ScrollRestorer() {
 }
 
 export default function App() {
-  const { toast, user, ob, userChecked } = useStore()
+  const { toast, ob, userChecked } = useStore()
   const loc = useLocation()
   const isAdmin = loc.pathname.startsWith('/admin')
   const booting = !isAdmin && !userChecked
@@ -250,7 +250,7 @@ export default function App() {
       <OfflineBanner />
       <OrdersPoll />
       <ScrollRestorer />
-      {!isAdmin && !booting && (!user || ob) && <Onboarding />}
+      {!isAdmin && !booting && ob && <Onboarding />}
       {!isAdmin && <>
         <TabBar />
         {/* uchala suzuvchi boshqaruv bitta qatorda, o'lchamlari bir xil */}

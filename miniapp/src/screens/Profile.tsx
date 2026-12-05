@@ -1,6 +1,8 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore, type Branch } from '../lib/store'
+import OtpModal from '../components/OtpModal'
+import { TGA, haptic } from '../lib/tg'
 import { MapLinksModal } from '../components/Fulfillment'
 import { haptic } from '../lib/tg'
 import { TopBar, IcPin, Sheet, IcClock, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ModeSwitcher, ThemeToggle, LangPicker, BrandLogo } from '../components/ui'
@@ -13,7 +15,7 @@ const ROW_ICON: Record<string, React.ReactNode> = {
 }
 
 export default function Profile({ variant = 'page', onHistory }: { variant?: 'page' | 'panel'; onHistory?: () => void }) {
-  const { t, lang, myOrders, favs, role, user, openOb, ff } = useStore()
+  const { t, lang, myOrders, favs, role, user, openOb, ff, cust, setCust } = useStore()
   const nav = useNavigate()
   const [sheet, setSheet] = React.useState<null | 'branches' | 'contacts' | 'delivery' | 'about'>(null)
   const [mapFor, setMapFor] = React.useState<Branch | null>(null)
@@ -83,6 +85,10 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
     }
   }
 
+  /* Webda profilga kirish: telefon SMS kod bilan tasdiqlanadi.
+     Telegramda shaxs initData bilan tasdiqlangan — onboarding yetarli. */
+  const [otpOpen, setOtpOpen] = React.useState(false)
+  const inTg = !!(TGA as any)?.initData
   const titles: Record<string, string> = { branches: t.pBranches, contacts: t.pContacts, delivery: t.pDeliveryPay, about: t.pAbout }
 
   const panel = variant === 'panel'
@@ -93,10 +99,10 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
         <div className="tekit-pattern rounded-[22px] p-4 flex items-center gap-3.5 shadow-lg">
           <img src="/logo-light.png" className="w-14 h-14" alt="" />
           <div className="text-white flex-1">
-            <div className="text-[16px] font-extrabold">{user?.name || t.brand}</div>
-            <div className="text-[12px] text-white/75 font-medium">{user ? (user.phone || user.addr || t.brand) : t.guest}</div>
+            <div className="text-[16px] font-extrabold">{user?.name || cust?.name || t.brand}</div>
+            <div className="text-[12px] text-white/75 font-medium">{user ? (user.phone || user.addr || t.brand) : (cust ? '+998 ' + String(cust.phone).replace(/^998/, '').replace(/(\d{2})(\d{3})(\d{2})(\d{2})/, '$1 $2 $3 $4') : t.guest)}</div>
           </div>
-          <button onClick={openOb} className="press bg-white/15 border border-white/25 text-white text-[12px] font-bold px-3.5 py-2 rounded-xl">
+          <button onClick={() => { if (inTg) openOb(); else setOtpOpen(true) }} className="press bg-white/15 border border-white/25 text-white text-[12px] font-bold px-3.5 py-2 rounded-xl">
             {user ? t.obEdit : t.obReg}
           </button>
         </div>
@@ -173,6 +179,15 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
         {sheetBody()}
       </Sheet>
       <MapLinksModal branch={mapFor} onClose={() => setMapFor(null)} />
+
+      {!inTg && (
+        <OtpModal
+          open={otpOpen}
+          onClose={() => setOtpOpen(false)}
+          phoneD={(cust?.phone || '').replace(/^998/, '').slice(-9)}
+          onVerified={(c) => { setCust(c); haptic('success') }}
+        />
+      )}
     </div>
   )
 }

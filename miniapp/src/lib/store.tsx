@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState, useCall
 import { T, type Lang, type Trans } from './i18n'
 export type { Lang } from './i18n'
 import { tgUser, haptic, TGA, resolveTheme, applyTheme, onSystemThemeChange, type ThemeMode } from './tg'
+import { custMe, type Cust } from './api'
 
 export type ModOption = { id: string; name: string; price: number; iiko_id?: string | null; default?: boolean }
 export type ModGroup = { id: string; title: string; min: number; max: number; options: ModOption[] }
@@ -57,11 +58,16 @@ export const CDN = 'https://cdn.delever.uz/delever/'
 export const pDesc = (p: Product | CartLine, l: Lang) => (p as any)['d_' + l] || (p as any).d_uz
 /* Admin panelda qo'shilgan til nomlari (name_uz/name_en) iiko nomidan
    ustun turadi; bo'sh bo'lsa iiko nomi ko'rinadi. */
+/* iiko nomlariga tushib qolgan emoji (🌶 va b.) UI qoidalariga zid:
+   bazada qoladi, ko'rinishda tozalanadi. */
+const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}]/gu
+export const cleanName = (s?: string | null): string =>
+  s ? s.replace(EMOJI_RE, '').replace(/\s{2,}/g, ' ').trim() : ''
 export const pName = (p: Product | CartLine, l: Lang) => {
   const q: any = p
-  if (l === 'uz') return q.name_uz || q.t_uz
-  if (l === 'en') return q.name_en || q.t_en || q.t_uz
-  return q.t_ru || q.t_uz
+  if (l === 'uz') return cleanName(q.name_uz || q.t_uz)
+  if (l === 'en') return cleanName(q.name_en || q.t_en || q.t_uz)
+  return cleanName(q.t_ru || q.t_uz)
 }
 export const pImg = (p: Product | CartLine) => {
   const im = String((p as any).img || '')
@@ -128,6 +134,8 @@ export type Store = {
   roleReady: boolean
   user: User | null
   saveUser: (p: Partial<User>) => void
+  cust: Cust | null
+  setCust: (c: Cust | null) => void
   refreshOrders: () => void
   ob: boolean
   openOb: () => void
@@ -189,6 +197,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   })
   /* Server tekshiruvi tugaguncha (Telegram sessiyasida) boot splash ko'rsatiladi */
   const [userChecked, setUserChecked] = useState(() => !TGA?.initData)
+  /* Mijoz: telefon OTP orqali tasdiqlangan (cookie serverda). Yo'q bo'lsa
+     checkoutda bir marta so'raladi. */
+  const [cust, setCust] = useState<Cust | null>(null)
+  useEffect(() => { let dead = false; custMe().then(c => { if (!dead) setCust(c) }).catch(() => {}); return () => { dead = true } }, [])
   const [ob, setOb] = useState(false)
   /* Tema holati kontekstdan chiqarildi (tg.ts moduli). Sabab: theme
      kontekst qiymatida turganda har almashtirish butun daraxtni qayta
@@ -448,8 +460,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const count = Object.values(cartMap).reduce<number>((s, v) => s + (typeof v === 'number' ? v : v.q), 0)
     const sum = lines.reduce((s, l) => s + l.q * (l.price + (l.modsPrice || 0)), 0)
     const ordersActiveCount = myOrders.filter(o => ['new', 'confirmed', 'cooking', 'delivering'].includes(o.status)).length
-    return { lang, setLang, t: T[lang] as Trans, products, cats, cart: lines, cartCount: count, cartSum: sum, add, setQty, clearCart, favs, toggleFav, toast, showToast, myOrders, ordersActiveCount, saveMyOrder, refreshOrders, sheetP, openP, closeP, role, roleReady, user, saveUser, ob, openOb, closeOb, mode, setMode, pickup, setPickup, deliveryCfg, ff, menuLoading, ordersLoaded, userChecked, netLost, menuRetrying, retryMenu }
-  }, [lang, cartMap, favs, toast, myOrders, sheetP, role, roleReady, products, cats, user, ob, setLang, add, setQty, clearCart, toggleFav, showToast, saveMyOrder, refreshOrders, openP, closeP, saveUser, openOb, closeOb, mode, setMode, pickup, setPickup, deliveryCfg, ff, menuLoading, ordersLoaded, userChecked, netLost, menuRetrying, retryMenu])
+    return { lang, setLang, t: T[lang] as Trans, products, cats, cart: lines, cartCount: count, cartSum: sum, add, setQty, clearCart, favs, toggleFav, toast, showToast, myOrders, ordersActiveCount, saveMyOrder, refreshOrders, sheetP, openP, closeP, role, roleReady, user, saveUser, ob, openOb, closeOb, mode, setMode, pickup, setPickup, deliveryCfg, ff, menuLoading, ordersLoaded, userChecked, netLost, menuRetrying, retryMenu, cust, setCust }
+  }, [lang, cartMap, favs, toast, myOrders, sheetP, role, roleReady, products, cats, user, ob, setLang, add, setQty, clearCart, toggleFav, showToast, saveMyOrder, refreshOrders, openP, closeP, saveUser, openOb, closeOb, mode, setMode, pickup, setPickup, deliveryCfg, ff, menuLoading, ordersLoaded, userChecked, netLost, menuRetrying, retryMenu, cust])
 
   const navValue = useMemo<NavState>(() => ({ navOpen, setNavOpen }), [navOpen, setNavOpen])
   return (

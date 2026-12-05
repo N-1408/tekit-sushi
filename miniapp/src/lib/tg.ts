@@ -1,6 +1,48 @@
 import React from 'react'
 export const TGA: any = (window as any).Telegram?.WebApp
 
+/* Telegram versiyasi: "6.0" kabi satr -> (6,0). 6.0'da BackButton,
+   setHeaderColor/setBackgroundColor ishlamaydi (Telegram ogohlantiradi) —
+   bunday chaqiruvlar umuman qilinmasin. */
+export function tgVersionAtLeast(major: number, minor: number): boolean {
+  const v = String(TGA?.version || '')
+  const m = v.match(/^(\d+)(?:\.(\d+))?/)
+  if (!m) return false
+  return (+m[1] > major) || (+m[1] === major && +m[2] >= minor)
+}
+
+/* Telegram Desktop ilovasi: chuvaldirmaning boshlang'ich o'lchami kichik
+   bo'lsa ham desktop joylashuv kerak. Avval sahifa mobil ochilib, refresh
+   qilgach desktop ko'rinishga o'tishining sababi shu edi (viewport
+   kengayishidan OLDIN matchMedia o'qilgan). */
+const TG_DESKTOP_PLATFORMS = new Set(['tdesktop', 'macos', 'windows', 'linux', 'unigram'])
+export function isTelegramDesktop(): boolean {
+  return TG_DESKTOP_PLATFORMS.has(String(TGA?.platform || ''))
+}
+
+/* 6.0'da ishlamaydigan chaqiruvlar: ogohlantirish chiqarish o'rniga
+   butunlay o'tkazib yuboriladi. Versiya katta yoki mos kelmasa hech narsa
+   qilinmaydi (Telegramning o'zi ogohlantirardi). */
+export function setTgHeaderColor(c: string) {
+  if (!tgVersionAtLeast(6, 1)) return
+  try { TGA.setHeaderColor?.(c) } catch {}
+  try { TGA.setBackgroundColor?.(c) } catch {}
+}
+export function setTgBottomBarColor(c: string) {
+  if (!tgVersionAtLeast(6, 1)) return
+  try { TGA.setBottomBarColor?.(c) } catch {}
+}
+/* disableVerticalSwipes/requestFullscreen: yangi klientlardagina bor. */
+export function tgSwipesAllowed(): boolean { return tgVersionAtLeast(7, 7) }
+export function requestTgFullscreen() {
+  if (!tgSwipesAllowed()) return
+  try { TGA.requestFullscreen?.() } catch {}
+}
+export function disableTgVerticalSwipes() {
+  if (!tgSwipesAllowed()) return
+  try { TGA.disableVerticalSwipes?.() } catch {}
+}
+
 
 /* ---------- mavzu: maxsus Telegram tema moduli (lib/theme.ts) ----------
  * Telegram.WebApp.colorScheme + themeParams + themeChanged bir joydan
@@ -20,14 +62,13 @@ export function initTelegram() {
   try { TGA.expand() } catch {}
   try { applyTheme(resolveTheme()) } catch {}
   try { initThemeWatch() } catch {}
-  try { TGA.disableVerticalSwipes?.() } catch {}
-  try { TGA.requestFullscreen?.() } catch {}
+  disableTgVerticalSwipes()
+  requestTgFullscreen()
   // Birinchi bo'yoqdan oldin xrom rangi: header joriy mavzuning rangida ko'rinadi
   try {
-    if (TGA.platform === 'ios' || TGA.platform === 'android') {
+    if ((TGA.platform === 'ios' || TGA.platform === 'android') && tgVersionAtLeast(6, 1)) {
       const hdr = HEADER_BG[resolveTheme()]
-      TGA.setHeaderColor?.(hdr)
-      TGA.setBackgroundColor?.(hdr)
+      setTgHeaderColor(hdr)
     }
   } catch {}
   const applyInsets = () => {
@@ -127,13 +168,13 @@ export function sendData(data: unknown) {
 /* Real Telegram ichida ishlayapmi? (Brauzerda platforma 'unknown' va
    BackButton mock'i bor, lekin ishlamaydi — 6.0 versiyada qo'llanilmaydi.) */
 export function hasNativeBack(): boolean {
-  return !!(TGA as any)?.BackButton?.show && (TGA as any)?.platform !== 'unknown'
+  return !!(TGA as any)?.BackButton?.show && (TGA as any)?.platform !== 'unknown' && tgVersionAtLeast(6, 1)
 }
 
 export function useNativeBack(active: boolean) {
   React.useEffect(() => {
     const bb = TGA?.BackButton
-    if (!bb?.show) return
+    if (!bb?.show || !tgVersionAtLeast(6, 1)) return
     if (!active) { try { bb.hide() } catch {} ; return }
     const go = () => history.back()
     try { bb.onClick(go); bb.show() } catch {}

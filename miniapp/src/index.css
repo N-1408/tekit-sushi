@@ -30,7 +30,9 @@ html{ background:var(--bg); }@tailwind base;
   --line:#1E2631; --line2:#2A3442;
   --ink:#F2F5F9; --ink2:#C7CFDB; --ink3:#A2A9C6;
   --mut:#8A93B8; --mut2:#6E7787; --mut3:#4A5270;
-  --btn:#E9EDF1; --btn-ink:#101821; --chip-on:#FFFFFF; --chip-on-ink:#0F1720; --ok:#34D399;
+  /* Tunda ham brend ko'k saqlanadi: tugmalar oq bo'lib qolmasin.
+     #29A8E0 (--acc-on-dark) — qorong'u fonda o'qiladigan brend ko'k. */
+  --btn:var(--acc-on-dark); --btn-ink:#0F1720; --chip-on:#FFFFFF; --chip-on-ink:#0F1720; --ok:#34D399;
   /* Tunda header qorong'i sirt (--panel) — sahifa fonidan 1px chiziq bilan ajraladi */
   --hdr-bg: #1B2330;
   --hdr-chip: rgba(255,255,255,.10);

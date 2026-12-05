@@ -1,4 +1,5 @@
 import { getPool } from './_db.js';import { cors, rateLimit, tgUserFrom } from './_verify.js';
+import { readCust } from './_customer.js';
 import { createDelivery, quoteDelivery, cityOf, TASHKENT_RE } from './_delivery.js';
 import { createIikoOrder } from './_iiko.js';
 import { createPayment } from './_payment.js';
@@ -302,6 +303,7 @@ export default async (req, res) => {
     }
     const grandTotal = finalTotal + deliveryFee;
     const pool = getPool();
+    const custId = readCust(req)?.phone || null;
     const changeAmount = o.change_amount != null ? Math.max(0, Math.round(Number(o.change_amount) || 0)) : null;
     const storedItems = cleanItems.map(i => {
       const src = (o.items || []).find(x => x && x.id === i.id) || {};
@@ -309,8 +311,8 @@ export default async (req, res) => {
       return { id: i.id, title: String(src.title || i.id).slice(0, 120), q: i.q, price: Number(src.price) || 0, mods, mods_price: mods ? mods.reduce((a, m) => a + m.price * m.q, 0) : 0 };
     });
     const result = await pool.query(
-      `INSERT INTO orders (tg_user_id, name, phone, address, branch, delivery_type, payment, items, total, note, delivery_time, promo_code, discount, change_amount, payment_status, delivery_provider, delivery_fee, grand_total, client_ref, lat, lon)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+      `INSERT INTO orders (tg_user_id, name, phone, address, branch, delivery_type, payment, items, total, note, delivery_time, promo_code, discount, change_amount, payment_status, delivery_provider, delivery_fee, grand_total, client_ref, lat, lon, customer_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
        ON CONFLICT (client_ref) DO NOTHING
        RETURNING id, created_at`,
       [
@@ -335,6 +337,7 @@ export default async (req, res) => {
         clientRef,
         o.lat != null ? o.lat : null,
         o.lon != null ? o.lon : null,
+        custId,
       ]
     );
     let row = result.rows[0];
