@@ -6,6 +6,7 @@ import { handleAuth } from './_auth.js';
 import { handleIikoStatus } from './_iiko-status.js';
 import { handleBotWebhook } from './_bot-webhook.js';
 import { syncMenu } from './_iiko.js';
+import { applyTranslations } from './_iiko_translate.js';
 const pwLoginEnabled = () => String(process.env.ADMIN_PASSWORD_LOGIN || '0').trim() !== '0';
 
 async function check(req, res) {
@@ -432,6 +433,13 @@ export default async (req, res) => {
           [id, clean(b.name_uz), clean(b.name_en), img]);
         if (!r.rows.length) return res.status(404).json({ ok: false, error: 'topilmadi' });
         return res.status(200).json({ ok: true, item: r.rows[0] });
+      }
+
+      if (act === 'menu_translate') {
+        if (!(await rateLimit(req, 'menu_translate', 4, 60 * 1000))) return res.status(429).json({ ok: false, error: 'rate' });
+        const r = await applyTranslations();
+        if (!r) return res.status(200).json({ ok: false, error: 'tarjima xatosi' });
+        return res.status(200).json({ ok: true, names: r.names || 0, descs: r.descs || 0 });
       }
 
       // ---- aksiya: bir mahsulotga yoki butan kategoriyaga ----

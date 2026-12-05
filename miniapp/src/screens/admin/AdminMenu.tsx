@@ -20,6 +20,7 @@ function Body() {
  const { cat: catParam } = useParams()
  const [q, setQ] = React.useState('')
  const [syncing, setSyncing] = React.useState(false)
+ const [translating, setTranslating] = React.useState(false)
  const [syncMsg, setSyncMsg] = React.useState('')
  const items: Item[] = a.data?.items || []
  const cats: Cat[] = a.data?.cats || []
@@ -48,6 +49,18 @@ function Body() {
   } catch { setSyncMsg('xato: tarmoq') } finally { setSyncing(false) }
  }
 
+ async function doTranslate() {
+  setTranslating(true); setSyncMsg('')
+  try {
+   const r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', ...a.h() }, body: JSON.stringify({ action: 'menu_translate' }) })
+   const j = await r.json()
+   if (j.ok) {
+    setSyncMsg(`tarjima: ${j.names} ta nom, ${j.descs} ta tavsif yangilandi`)
+    a.refresh(); haptic()
+   } else setSyncMsg('xato: ' + (j.error || r.status))
+  } catch { setSyncMsg('xato: tarmoq') } finally { setTranslating(false) }
+ }
+
  async function toggleItem(it: Item) {
  a.update({ items: items.map(x => x.id === it.id ? { ...x, active: !x.active } : x) })
  const r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', ...a.h() }, body: JSON.stringify({ action: 'menu_toggle', id: it.id }) })
@@ -59,6 +72,7 @@ function Body() {
  <AdminTopBar title={t.aMenuM} right={
  <div className="flex gap-2">
  <button onClick={doSync} disabled={syncing} className="press h-9 rounded-full bg-[var(--panel)] border border-navy-line px-3 text-[12.5px] font-extrabold grid place-items-center active:scale-95 transition-transform disabled:opacity-50">{syncing ? '…' : '⟳ iiko'}</button>
+ <button onClick={doTranslate} disabled={translating} className="press h-9 rounded-full bg-[var(--panel)] border border-navy-line px-3 text-[12.5px] font-extrabold grid place-items-center active:scale-95 transition-transform disabled:opacity-50">{translating ? '…' : '🌐 tarjima'}</button>
  <button onClick={() => nav('/admin/cats')} className="press w-9 h-9 rounded-full bg-[var(--panel)] border border-navy-line grid place-items-center text-[15px] active:scale-90 transition-transform">🗂</button>
  </div>
  } />
