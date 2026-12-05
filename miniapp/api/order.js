@@ -126,7 +126,6 @@ export default async (req, res) => {
     // Summani serverda menyudan hisoblaymiz; mavjudlik ham tekshiriladi
     const ids = cleanItems.map(i => i.id);
     let serverSum = null, unavailable = [], modByItem = {};
-    let lookupErr = null;
     try {
       const pr = await getPool().query('SELECT id, price, active FROM menu_items WHERE id = ANY($1)', [ids]);
       const priceById = new Map(pr.rows.filter(r => r.active !== false).map(r => [r.id, Number(r.price)]));
@@ -161,10 +160,9 @@ export default async (req, res) => {
         }
       } catch (me) { console.error('mods check', me && me.message); }
       serverSum = cleanItems.reduce((s, i) => s + ((priceById.get(i.id) || 0) + (modByItem[i.id] || []).reduce((a, m) => a + m.price * m.q, 0)) * i.q, 0);
-    } catch (e) { console.error('price lookup', e?.message); lookupErr = e; }
+    } catch (e) { console.error('price lookup', e?.message); }
     if (serverSum == null) {
-      const dbg = req.headers['x-tekit-dbg'] === 'fo-probe';
-      return res.status(500).json({ ok: false, error: 'Server xatosi', stage: 'price_lookup', ...(dbg && lookupErr ? { detail: String(lookupErr.message || lookupErr) } : {}) });
+      return res.status(500).json({ ok: false, error: 'Server xatosi', stage: 'price_lookup' });
     }
 
     // promokodni server tomonda tekshiramiz (client total ishonchsiz)
@@ -398,7 +396,6 @@ export default async (req, res) => {
     return res.status(201).json({ ok: true, order_id: row.id, created_at: row.created_at, total: grandTotal, grand_total: grandTotal, delivery_fee: deliveryFee, duplicate , pay_url: (payInfo && payInfo.pay_url) || null });
   } catch (e) {
     console.error('order insert error', e);
-    const dbg = req.headers['x-tekit-dbg'] === 'fo-probe';
-    return res.status(500).json({ ok: false, error: 'Server xatosi', stage: 'late', ...(dbg ? { detail: String(e && (e.message || e)) } : {}) });
+    return res.status(500).json({ ok: false, error: 'Server xatosi', stage: 'late' });
   }
 };

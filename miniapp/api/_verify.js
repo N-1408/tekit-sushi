@@ -7,11 +7,11 @@ export const INIT_DATA_MAX_AGE_SECONDS = 86400;
 
 // Telegram initData imzosini serverda tekshirish (HMAC-SHA256, BOT_TOKEN bilan)
 export function verifyInitData(raw, maxAgeSeconds = INIT_DATA_MAX_AGE_SECONDS) {
-  if (!initData || typeof initData !== 'string') return null;
+  if (!raw || typeof raw !== 'string') return null;
   const token = process.env.BOT_TOKEN;
   if (!token) return null;
   try {
-    const params = new URLSearchParams(initData);
+    const params = new URLSearchParams(raw);
     const hash = params.get('hash');
     if (!hash) return null;
     params.delete('hash');
