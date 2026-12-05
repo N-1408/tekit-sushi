@@ -4,31 +4,52 @@
    body.style.overflow = 'hidden' yozish sahifa skrollini TO'XTATMAYDI, balki
    sticky header ham o'z o'rnida qotmay qoladi. Shuning uchun qulf ikkala
    elementga (html + body) birga qo'llanadi va tiklanishida ikkalasi ham
-   eski holatiga qaytariladi. */
+   eski holatiga qaytariladi.
+
+   Qulf ICHMA-ICH qo'yilishi mumkin (masalan keng savat paneli + uning
+   ichidagi Sheet). html'ga overflow:hidden yozilishi bilan brauzer scrollY'ni
+   DARHO'LI 0 ga qaytaradi, shuning uchun ikkinchi qulf 0 ni "eski joy"
+   deb eslab qolishi mumkin edi. Buning oldini olish uchun qulf hisoblagichli
+   (refcount): birinchi qulf faqat bitta joy saqlaydi va suradi, qolganlari
+   shunchaki hisoblagichni oshiradi; oxirgi qulf ochilganda hammasi tiklanadi. */
+let locks = 0
+let savedY = 0
+let savedStyles: { de: string; bPos: string; bTop: string; bPadR: string } | null = null
+
 export function lockPageScroll(): () => void {
-  const de = document.documentElement
-  const b = document.body
-  const prevY = window.scrollY
-  const prevDe = de.style.overflow
-  const prevBPos = b.style.position
-  const prevBTop = b.style.top
-  const prevBPadR = b.style.paddingRight
-  /* html'ga overflow:hidden yozilsa brauzer scrollY'ni DARHO'LI 0 ga
-     qaytaradi (desktop savat paneli menyuni tepaga otqazardi). Sahifa
-     joyida qotishi uchun html yashirin qilinadi, lekin body 'relative'
-     bo'lib prevY ga yuqoriga suriladi: ko'rinish bir xil qoladi, faqat
-     skroll qulflanadi. Vertical vertikal scrollbar yo'qolishini qoplaydi uchun
-     body'ga shuncha padding-right qo'shiladi. */
-  const sbw = window.innerWidth - de.clientWidth
-  de.style.overflow = 'hidden'
-  b.style.position = 'relative'
-  b.style.top = `-${prevY}px`
-  if (sbw > 0) b.style.paddingRight = `${sbw}px`
+  if (locks === 0) {
+    const de = document.documentElement
+    const b = document.body
+    savedY = window.scrollY
+    savedStyles = {
+      de: de.style.overflow,
+      bPos: b.style.position,
+      bTop: b.style.top,
+      bPadR: b.style.paddingRight,
+    }
+    /* html'ga overflow:hidden yozilsa brauzer scrollY'ni 0 ga qaytaradi.
+       Sahifa joyida qotishi uchun html yashirin qilinadi, lekin body
+       'relative' bo'lib prevY ga yuqoriga suriladi: ko'rinish bir xil
+       qoladi, faqat skroll qulflanadi. Vertikal scrollbar yo'qolishini
+       qoplaydi uchun body'ga shuncha padding-right qo'shiladi. */
+    const sbw = window.innerWidth - de.clientWidth
+    de.style.overflow = 'hidden'
+    b.style.position = 'relative'
+    b.style.top = `-${savedY}px`
+    if (sbw > 0) b.style.paddingRight = `${sbw}px`
+  }
+  locks++
   return () => {
-    de.style.overflow = prevDe
-    b.style.position = prevBPos
-    b.style.top = prevBTop
-    b.style.paddingRight = prevBPadR
-    if (Math.abs(window.scrollY - prevY) > 2) window.scrollTo(0, prevY)
+    if (--locks > 0) return
+    locks = 0
+    const de = document.documentElement
+    const b = document.body
+    const s = savedStyles!
+    savedStyles = null
+    de.style.overflow = s.de
+    b.style.position = s.bPos
+    b.style.top = s.bTop
+    b.style.paddingRight = s.bPadR
+    if (Math.abs(window.scrollY - savedY) > 2) window.scrollTo(0, savedY)
   }
 }

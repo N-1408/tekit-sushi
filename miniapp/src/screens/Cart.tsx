@@ -52,8 +52,11 @@ export default function Cart({ variant = 'page' }: { variant?: 'page' | 'panel' 
   const panel = variant === 'panel'
   const { t, lang, cart, setQty, clearCart, openP, myOrders, products, cats, add, mode, pickup, ff, deliveryCfg, user } = useStore()
   const nav = useNavigate()
-  /* Savatga kirganda doim tepadan boshlash */
-  React.useEffect(() => { const el = document.scrollingElement || document.documentElement; el.scrollTop = 0 }, [])
+  /* Savat sahifasiga kirganda doim tepadan boshlash. Yon panel (desktop)
+     ochilganda esa sahifa o'z joyida qolishi kerak: panel mount bo'lganda
+     sahifani tepaga otqazib yuborardi (scroll lock ham buni qutqara olmasdi,
+     chunki bu effekt qulfdan OLDIN ishlab yuborardi). */
+  React.useEffect(() => { if (panel) return; const el = document.scrollingElement || document.documentElement; el.scrollTop = 0 }, [])
   const lines = cart.filter(l => l.q > 0)
   const sum = lines.reduce((s, l) => s + l.q * (l.price + (l.modsPrice || 0)), 0)
 
