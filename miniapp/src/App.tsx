@@ -21,7 +21,7 @@ import { TabBar, ProductSheet, FloatingCart, ScrollTop, GiftProgress, useIsWide,
 import Onboarding from './screens/Onboarding'
 import { useStore } from './lib/store'
 import { lockPageScroll } from './lib/scrolllock'
-import { TGA } from './lib/tg'
+import { TGA, hasNativeBack } from './lib/tg'
 import { LoadingScreen, OfflineBanner } from './components/status'
 
 /* Desktop savat yon paneli (lg+): FloatingCart ochadi. Yopish: overlay,
@@ -58,7 +58,7 @@ function CartDrawer() {
         className={`absolute right-0 top-0 bottom-0 w-[460px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] shrink-0">
           <div className="flex items-center gap-1 min-w-0">
-            {stage === 'checkout' && (
+            {stage === 'checkout' && !hasNativeBack() && (
               <button onClick={() => setStage('cart')} aria-label="back-cart"
                 className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors"><IcChevL s={16} /></button>
             )}
@@ -151,7 +151,7 @@ function ProfileDrawer() {
         className={`absolute right-0 top-0 bottom-0 w-[480px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] shrink-0">
           <div className="flex items-center gap-1 min-w-0">
-            {stage === 'history' && (
+            {stage === 'history' && !hasNativeBack() && (
               <button onClick={() => setStage('profile')} aria-label="back-profile"
                 className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors"><IcChevL s={16} /></button>
             )}

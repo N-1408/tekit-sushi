@@ -5,7 +5,7 @@ import { lockPageScroll } from '../lib/scrolllock'
 import { useStore, pName, pImg, isSpicy, type Product } from '../lib/store'
 import { fmt, fmtWeight } from '../lib/money'
 import { pDesc } from '../lib/store'
-import { haptic, useNativeBack, tgUser, currentTheme, subscribeTheme, changeTheme, type ThemeMode, TGA } from '../lib/tg'
+import { haptic, useNativeBack, tgUser, currentTheme, subscribeTheme, changeTheme, type ThemeMode, TGA, hasNativeBack } from '../lib/tg'
 import { beginAddToCartAnim, flyProductToCart } from '../lib/addAnim'
 import { AnimatedThemeToggler } from './magicui/animated-theme-toggler'
 import MapPicker from './MapPicker'
@@ -1779,7 +1779,7 @@ function ProductSheetMobile({ p, onClose }: { p: Product; onClose: () => void })
   }
   /* Telegram qo'llanmasi: popapni X bilan emas, BackButton bilan yopish.
      Brauzerda avvalgi ko'rinish (X) saqlanadi. */
-  const inTg = !!TGA?.BackButton?.show
+  const inTg = hasNativeBack()
   const nav = useNavigate()
   const loc = useLocation()
   const closeRef = useRef<() => void>(doClose)

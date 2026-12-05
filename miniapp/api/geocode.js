@@ -7,7 +7,7 @@ export default async function handler(req, res) {
   const q = String(req.query.q || '').trim()
   if (q.length >= 3) {
     try {
-      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=uz&accept-language=uz,ru,en&viewbox=69.05,41.48,69.55,41.15&q=${encodeURIComponent(q)}`
+      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=uz&accept-language=uz,ru,en&viewbox=69.05,41.48,69.55,41.15&bounded=1&q=${encodeURIComponent(q)}`
       const r = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(7000) })
       if (!r.ok) return res.status(200).json({ ok: true, results: [] })
       const j = await r.json()

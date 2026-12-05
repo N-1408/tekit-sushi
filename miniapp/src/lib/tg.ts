@@ -124,6 +124,12 @@ export function sendData(data: unknown) {
   try { TGA?.sendData(JSON.stringify(data)) } catch {}
 }
 
+/* Real Telegram ichida ishlayapmi? (Brauzerda platforma 'unknown' va
+   BackButton mock'i bor, lekin ishlamaydi — 6.0 versiyada qo'llanilmaydi.) */
+export function hasNativeBack(): boolean {
+  return !!(TGA as any)?.BackButton?.show && (TGA as any)?.platform !== 'unknown'
+}
+
 export function useNativeBack(active: boolean) {
   React.useEffect(() => {
     const bb = TGA?.BackButton

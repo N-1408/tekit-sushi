@@ -219,7 +219,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return p
   })
   const [navOpen, setNavOpenS] = useState(false)
-  const [deliveryCfg, setDeliveryCfg] = useState<{ fee: number; threshold: number }>(() => ({ fee: 15000, threshold: 200000 }))
+  const [deliveryCfg, setDeliveryCfg] = useState<{ fee: number; threshold: number }>(() => ({ fee: 0, threshold: 200000 }))
   // Filiallar va fulfillment sozlamalari: server /api/branches (yagona manba).
   // Fallback: server javob bermasa tasdiqlangan faktlar (2 filial, 24/7).
   const [ff, setFF] = useState<FF>(() => ({
@@ -339,7 +339,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         } else {
           setCats([...new Set<string>(j.items.map((x: any) => String(x.cat)))].map(id => ({ id, uz: id, ru: id, en: undefined, emoji: null })))
         }
-        if (j.delivery) setDeliveryCfg({ fee: Number(j.delivery.fee) || 15000, threshold: Number(j.delivery.threshold) || 200000 })
+        if (j.delivery) setDeliveryCfg({ fee: Number(j.delivery.fee) || 0, threshold: Number(j.delivery.threshold) || 200000 })
         setNetLost(false)
       } else {
         setProducts([]) // server javob bermasa: bo'sh menyu (iiko manba)
@@ -356,7 +356,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         })),
         pickup_cfg: j.pickup_cfg || null,
         delivery: {
-          fee: Number(j.delivery?.fee) || 15000,
+          fee: Number(j.delivery?.fee) || 0,
           threshold: Number(j.delivery?.threshold) || 200000,
           eta_minutes: j.delivery?.eta_minutes ?? null,
         },
@@ -384,7 +384,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         lastMenu = sig
         setProducts(prev => (JSON.stringify(prev) === JSON.stringify(items) ? prev : items))
         if (j.delivery) setDeliveryCfg(prev => {
-          const next = { fee: Number(j.delivery.fee) || 15000, threshold: Number(j.delivery.threshold) || 200000 }
+          const next = { fee: Number(j.delivery.fee) || 0, threshold: Number(j.delivery.threshold) || 200000 }
           return (prev.fee === next.fee && prev.threshold === next.threshold) ? prev : next
         })
       }).catch(() => {})
@@ -398,7 +398,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             })),
             pickup_cfg: j.pickup_cfg || null,
             delivery: {
-              fee: Number(j.delivery?.fee) || 15000,
+              fee: Number(j.delivery?.fee) || 0,
               threshold: Number(j.delivery?.threshold) || 200000,
               eta_minutes: j.delivery?.eta_minutes ?? null,
             },
@@ -420,7 +420,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     fetch('/api/menu').then(r => r.ok ? r.json() : null).then((j: any) => {
       if (j?.ok && Array.isArray(j.items) && j.items.length) {
         setProducts(j.items)
-        if (j.delivery) setDeliveryCfg({ fee: Number(j.delivery.fee) || 15000, threshold: Number(j.delivery.threshold) || 200000 })
+        if (j.delivery) setDeliveryCfg({ fee: Number(j.delivery.fee) || 0, threshold: Number(j.delivery.threshold) || 200000 })
         setNetLost(false)
       }
       setMenuLoading(false)

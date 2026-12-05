@@ -66,6 +66,10 @@ async function quoteHandler(req, res) {
   if (hasCoords) coverage = (lat >= 41.10 && lat <= 41.52 && lon >= 69.00 && lon <= 69.60) ? 'ok' : 'outside';
 
   const q = await quoteDelivery({ address, subtotal, ...(hasCoords ? { lat, lon } : {}) });
-  const fee = Math.max(0, Math.round(Number(q.price) || 0));
+  // Narx noma'lum bo'lsa fee: null — mijozga "buyurtma tasdiqlanganda
+  // hisoblanadi" deb ko'rsatiladi, taxminiy summa ko'rsatilmaydi.
+  const fee = q.price == null || !Number.isFinite(Number(q.price))
+    ? null
+    : Math.max(0, Math.round(Number(q.price)));
   return res.status(200).json({ ok: true, free: false, fee, provider: q.provider, source: q.source, threshold, coverage, eta_minutes });
 }

@@ -148,8 +148,8 @@ export function checkDeliveryWebhookSecret(secret) {
 }
 
 // Yetkazib berish narxi.
-// Millennium: TM API "Расчет суммы заказа 2" (manzil + telefon). Env bo'lmasa
-// yoki javobda narx chiqmasa: DELIVERY_FEE (standart 15000).
+// Millennium: TM API "Расчет суммы заказа 2" (manzil + telefon).
+// Narx chiqmasa null qaytadi: narx noma'lum (UI "tasdiqlanganda hisoblanadi").
 export async function quoteDelivery(payload) {
   const provider = (process.env.DELIVERY_PROVIDER || 'own').trim().toLowerCase();
   if (provider === 'millennium' && process.env.MILLENNIUM_API_URL && process.env.MILLENNIUM_TOKEN) {
@@ -162,7 +162,9 @@ export async function quoteDelivery(payload) {
       const price = Number(d.price ?? d.sum ?? d.total ?? d.amount ?? d.cost);
       if (price > 0) return { provider, price: Math.round(price), source: 'api' };
     }
-    return { provider, price: Number(process.env.DELIVERY_FEE || 15000), source: 'default' };
+    // Narx aniqlanmasa: 15 000 o'yib chiqarmaymiz — null (UI "buyurtma
+    // tasdiqlanganda hisoblanadi" deb ko'rsatadi).
+    return { provider, price: null, source: 'none' };
   }
   if (provider === 'noor') {
     const url = process.env.NOOR_API_URL;
@@ -181,7 +183,8 @@ export async function quoteDelivery(payload) {
       } catch (e) { console.error('delivery quote', e?.message); }
     }
   }
-  return { provider, price: Number(process.env.DELIVERY_FEE || 15000), source: 'default' };
+  // Narx manzili yo'q (own kuryer / API javob bermadi): narx noma'lum.
+  return { provider, price: null, source: 'none' };
 }
 
 // Qamrov tekshiruvi: kordinata bo'yicha shaharni aniqlash (Nominatim).

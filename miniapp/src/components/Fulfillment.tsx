@@ -155,7 +155,7 @@ function slotsFor(date: string, cfg: { slot_minutes: number; prep_minutes: numbe
 }
 
 type Draft = { addr: string; lat: number | null; lon: number | null; verified: boolean } | null
-type Quote = { loading: boolean; fee: number; free: boolean; coverage: string; eta_minutes: number | null } | null
+type Quote = { loading: boolean; fee: number | null; free: boolean; coverage: string; eta_minutes: number | null } | null
 
 /* ============ YO'L XARITASI (qadamlar ko'rsatkichi) ============
  * Birinchi kirgan odam qayerda turganini va keyin nima bolishini oldindan koradi:
@@ -244,7 +244,7 @@ export function DeliveryModal({ open, onClose, switchTo }: { open: boolean; onCl
   function fetchQuote(d: NonNullable<Draft>) {
     if (qTimer.current) clearTimeout(qTimer.current)
     qAbort.current?.abort()
-    setQ({ loading: true, fee: 0, free: false, coverage: 'unknown', eta_minutes: null })
+    setQ({ loading: true, fee: null, free: false, coverage: 'unknown', eta_minutes: null })
     qTimer.current = setTimeout(() => {
       const ac = new AbortController()
       qAbort.current = ac
@@ -257,7 +257,7 @@ export function DeliveryModal({ open, onClose, switchTo }: { open: boolean; onCl
         .then(r => (r.ok ? r.json() : null))
         .then(j => {
           if (!j?.ok) { setQ(null); return }
-          setQ({ loading: false, fee: Number(j.fee) || 0, free: !!j.free, coverage: j.coverage || 'unknown', eta_minutes: j.eta_minutes ?? null })
+          setQ({ loading: false, fee: j.fee == null ? null : Math.max(0, Math.round(Number(j.fee) || 0)), free: !!j.free, coverage: j.coverage || 'unknown', eta_minutes: j.eta_minutes ?? null })
         })
         .catch(() => { if (!ac.signal.aborted) setQ(null) })
     }, 450)
@@ -352,8 +352,8 @@ export function DeliveryModal({ open, onClose, switchTo }: { open: boolean; onCl
                   <div className="flex items-center gap-2.5">
                     <span className="text-[var(--acc)] shrink-0"><IcTruck s={16} /></span>
                     <span className="text-[15px] font-extrabold text-[var(--ink)]">{t.delFeeLine}:</span>
-                    <span className={'text-[15px] font-extrabold ml-auto ' + (q.free ? 'text-emerald-500' : 'text-[var(--ink)]')}>
-                      {q.free ? t.freeDelivery : fmt(q.fee) + ' UZS'}
+                    <span className={'text-[15px] font-extrabold ml-auto ' + (q.free ? 'text-emerald-500' : q.fee == null ? 'text-[var(--mut2)] text-[13.5px] font-semibold' : 'text-[var(--ink)]')}>
+                      {q.free ? t.freeDelivery : q.fee == null ? t.delFeeCheckout : fmt(q.fee) + ' UZS'}
                     </span>
                   </div>
                   <div className="flex items-center gap-2.5">

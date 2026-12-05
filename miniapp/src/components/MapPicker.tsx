@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css'
 import { API_BASE } from '../lib/api'
 import { haptic, TGA } from '../lib/tg'
 import { IcChevL, IcLocate } from './ui'
+import { hasNativeBack as hasNativeBackBtn } from '../lib/tg'
 
 type Pt = { lat: number; lon: number }
 
@@ -24,9 +25,11 @@ export default function MapPicker({ open, initial, onPick, onClose, t }: {
   const [locBusy, setLocBusy] = React.useState(false)
   const [manualOpen, setManualOpen] = React.useState(false)
   const [manualTxt, setManualTxt] = React.useState('')
+  const [sugs, setSugs] = React.useState<{ label: string; lat: number; lon: number }[]>([])
+  const [geoBusy, setGeoBusy] = React.useState(false)
 
   /* Telegramda native BackButton bor bo'lsa, o'z qaytish tugmamizni ko'rsatmaymiz (desktopda ikki marta chiqmasligi uchun). */
-  const hasNativeBack = !!(TGA as any)?.BackButton?.show && (TGA as any)?.platform !== 'unknown'
+  const hasNativeBack = hasNativeBackBtn()
 
   React.useEffect(() => {
     document.body.dataset.mapOpen = open ? '1' : ''
@@ -83,11 +86,48 @@ export default function MapPicker({ open, initial, onPick, onClose, t }: {
     return () => { try { bb.offClick?.(close); bb.hide() } catch {} }
   }, [open, onClose])
 
-  function applyManual() {
-    const a = manualTxt.trim()
-    if (a.length < 6) return
+  /* Qo'lda yozilgan manzilni geokodlaymiz: takliflar ro'yxati yozayotganda
+     chiqadi, tanlanganda kordinatalar bilan birga qaytadi — shunda narx
+     hisoblash va tasdiqlangan manzil ishlaydi. */
+  React.useEffect(() => {
+    if (!manualOpen) { setSugs([]); return }
+    const q = manualTxt.trim()
+    if (q.length < 3) { setSugs([]); return }
+    const tm = setTimeout(async () => {
+      try {
+        const r = await fetch(`${API_BASE}/api/geocode?q=${encodeURIComponent(q)}`)
+        const j = await r.json().catch(() => null)
+        setSugs(Array.isArray(j?.results) ? j.results.slice(0, 5) : [])
+      } catch { setSugs([]) }
+    }, 450)
+    return () => clearTimeout(tm)
+  }, [manualOpen, manualTxt])
+
+  function chooseSug(s: { label: string; lat: number; lon: number }) {
     haptic('medium')
-    onPick(a, null, null)
+    setPt({ lat: s.lat, lon: s.lon })
+    mapRef.current?.setView([s.lat, s.lon], 17)
+    mkRef.current?.setLatLng([s.lat, s.lon])
+    setManualOpen(false)
+    setManualTxt('')
+    onPick(s.label, s.lat, s.lon)
+    onClose()
+  }
+
+  async function applyManual() {
+    const a = manualTxt.trim()
+    if (a.length < 6 || geoBusy) return
+    setGeoBusy(true)
+    haptic('medium')
+    try {
+      const r = await fetch(`${API_BASE}/api/geocode?q=${encodeURIComponent(a)}`)
+      const j = await r.json().catch(() => null)
+      const s0 = (Array.isArray(j?.results) && j.results[0]) || null
+      if (s0 && s0.label) onPick(String(s0.label), Number(s0.lat), Number(s0.lon))
+      else onPick(a, null, null)
+    } catch { onPick(a, null, null) }
+    setGeoBusy(false)
+    setManualTxt('')
     onClose()
   }
 
@@ -148,14 +188,24 @@ export default function MapPicker({ open, initial, onPick, onClose, t }: {
               autoFocus
               className="w-full px-4 py-3 rounded-2xl bg-[var(--panel)] border border-[var(--line2)] focus:border-[var(--acc)]/60 outline-none text-[14.5px] font-semibold text-[var(--ink)] placeholder:text-[var(--mut2)] placeholder:font-medium"
             />
+            {sugs.length > 0 && (
+              <div className="space-y-1.5">
+                {sugs.map((s, i) => (
+                  <button key={i} onClick={() => chooseSug(s)}
+                    className="press w-full text-left px-3.5 py-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line2)] text-[13px] font-semibold text-[var(--ink)] truncate active:scale-[.98] transition-transform">
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex gap-2">
               <button onClick={() => setManualOpen(false)} aria-label="back"
                 className="press w-12 shrink-0 rounded-2xl bg-[var(--panel)] border border-[var(--line2)] text-[var(--ink)] grid place-items-center active:scale-[.98] transition-transform">
                 <IcChevL s={17} />
               </button>
-              <button onClick={applyManual} disabled={manualTxt.trim().length < 6}
+              <button onClick={applyManual} disabled={manualTxt.trim().length < 6 || geoBusy}
                 className="press flex-1 py-3 rounded-2xl bg-[var(--btn)] text-[var(--btn-ink)] text-[14.5px] font-extrabold disabled:opacity-40 active:scale-[.98] transition-transform">
-                {t.delNext}
+                {geoBusy ? '…' : t.delNext}
               </button>
             </div>
           </div>

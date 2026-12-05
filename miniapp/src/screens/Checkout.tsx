@@ -50,7 +50,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
   const discount = promoPct > 0 ? Math.round(sum * promoPct / 100) : 0
   const threshold = deliveryCfg?.threshold || 200000
   // 200 000 so'mdan past buyurtma: narx Millennium/Noor API'dan avtomatik olinadi
-  const [quote, setQuote] = React.useState<{ fee: number; coverage: string } | null>(null)
+  const [quote, setQuote] = React.useState<{ fee: number | null; coverage: string } | null>(null)
   React.useEffect(() => {
     if (mode !== 'delivery' || !addr.trim()) { setQuote(null); return }
     const tm = setTimeout(async () => {
@@ -60,14 +60,14 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
           body: JSON.stringify({ subtotal: sum, address: addr, lat: user?.lat, lon: user?.lon }),
         })
         const j = await r.json()
-        setQuote(j?.ok ? { fee: j.free ? 0 : Math.max(0, Math.round(Number(j.fee) || 0)), coverage: j.coverage || 'unknown' } : null)
+        setQuote(j?.ok ? { fee: j.free ? 0 : (j.fee == null ? null : Math.max(0, Math.round(Number(j.fee) || 0))), coverage: j.coverage || 'unknown' } : null)
       } catch { setQuote(null) }
     }, 400)
     return () => clearTimeout(tm)
   }, [sum, mode, addr, user?.lat, user?.lon])
-  const dFee = mode === 'delivery' ? (sum >= threshold ? 0 : (quote?.fee ?? deliveryCfg?.fee ?? 0)) : 0
+  const dFee = mode === 'delivery' ? (sum >= threshold ? 0 : (quote?.fee ?? null)) : 0
   const outside = mode === 'delivery' && !!addr.trim() && quote?.coverage === 'outside'
-  const grand = sum - discount + dFee
+  const grand = sum - discount + (dFee ?? 0)
   const idemRef = React.useRef<string>('')
 
   async function detectLoc() {
@@ -324,12 +324,12 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
                 <div className="mt-3 rounded-2xl bg-[var(--bg2)] px-3.5 py-3 border border-[var(--line)]">
                   <div className="flex justify-between items-center">
                     <span className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--mut2)]"><IcTruck s={15} />{t.delivery}</span>
-                    <span className={`text-[14px] font-extrabold ${dFee > 0 ? 'text-[var(--ink)]' : 'text-emerald-600'}`}>{dFee > 0 ? `${fmt(dFee)} UZS` : t.free}</span>
+                    <span className={`text-[14px] font-extrabold ${dFee == null ? 'text-[var(--mut2)] text-[12.5px] font-semibold' : dFee > 0 ? 'text-[var(--ink)]' : 'text-emerald-600'}`}>{dFee == null ? t.delFeeCheckout : dFee > 0 ? `${fmt(dFee)} UZS` : t.free}</span>
                   </div>
                   <div className="mt-2.5 h-[7px] rounded-full bg-[var(--line2)] overflow-hidden">
                     <div className="h-full rounded-full bg-gradient-to-r from-[var(--brand-blue)] to-[var(--acc-on-dark)] transition-all duration-700" style={{ width: `${Math.round(Math.min(1, sum / threshold) * 100)}%` }} />
                   </div>
-                  <div className={`mt-1.5 text-[12.5px] font-semibold ${dFee > 0 ? 'text-[var(--mut2)]' : 'text-emerald-600'}`}>{dFee > 0 ? `${t.fdLeft.replace('{x}', fmt(threshold - sum))} · ${t.fdTo}` : t.fdDone}</div>
+                  <div className={`mt-1.5 text-[12.5px] font-semibold ${dFee == null ? 'text-[var(--mut2)]' : dFee > 0 ? 'text-[var(--mut2)]' : 'text-emerald-600'}`}>{dFee == null ? t.delFeeCheckout : dFee > 0 ? `${t.fdLeft.replace('{x}', fmt(threshold - sum))} · ${t.fdTo}` : t.fdDone}</div>
                 </div>
               </>)}
               {discount > 0 && <div className="flex justify-between text-[13.5px] font-semibold text-[var(--mut2)] mt-2"><span>{t.promo} ({promoCode})</span><span className="text-emerald-600 font-bold">−{fmt(discount)} UZS</span></div>}
