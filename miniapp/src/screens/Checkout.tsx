@@ -180,7 +180,7 @@ export default function Checkout() {
     setBusy(false)
   }
 
-  const chip = (on: boolean) => `press flex-1 py-2.5 rounded-xl text-[13px] font-bold border transition-all ${on ? 'bg-navy text-white border-navy shadow-[0_4px_12px_-4px_rgba(15,30,154,.4)]' : 'bg-[var(--panel)] text-[var(--ink)] border-[var(--line2)]'}`
+  const chip = (on: boolean) => `press flex-1 flex items-center justify-center py-3 rounded-xl text-[13px] font-bold border transition-all ${on ? 'bg-navy text-white border-navy shadow-[0_4px_12px_-4px_rgba(15,30,154,.4)]' : 'bg-[var(--panel)] text-[var(--ink)] border-[var(--line2)]'}`
   const input = "w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium outline-none focus:border-navy focus:ring-2 focus:ring-navy/10 placeholder:text-[var(--mut2)]"
 
   return (
