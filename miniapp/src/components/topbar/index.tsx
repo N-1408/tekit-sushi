@@ -32,10 +32,11 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
     <div className="text-[var(--ink)] border-b border-[var(--line)]">
       <div className="max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 py-2">
         {title ? (
-          <>
-            <div className="w-10 shrink-0" aria-hidden="true" />
-            <div className="text-[16px] font-extrabold flex-1 text-center truncate">{title}</div>
-          </>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 w-full">
+            <div />
+            <div className="text-[16px] font-extrabold text-center truncate">{title}</div>
+            <div className="flex items-center justify-end gap-2">{right || null}</div>
+          </div>
         ) : (
           <>
             <WhaleMark />

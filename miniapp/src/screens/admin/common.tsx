@@ -244,9 +244,10 @@ export function AdminTopBar({ title, right, back }: { title: string; right?: Rea
   return (
     <header className="sticky top-0 z-30 bg-paper border-b border-navy-line"
       style={{ paddingTop: 'calc(10px + var(--sat))' }}>
-      <div className="flex items-center gap-2.5 px-4 pb-2.5">
-        <div className="text-[16.5px] font-extrabold flex-1 truncate">{title}</div>
-        {right}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5 px-4 pb-2.5">
+        <div />
+        <div className="text-[16.5px] font-extrabold truncate text-center">{title}</div>
+        <div className="flex items-center justify-end gap-2">{right}</div>
       </div>
     </header>
   )
