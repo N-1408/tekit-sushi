@@ -7,7 +7,7 @@
 import { getPool } from './_db.js'
 import { cors, rateLimit } from './_verify.js'
 import { BRANCHES, pickupCfgFrom, deliveryCfgFrom, readSettings } from './_fulfillment.js'
-import { quoteDelivery, cityOf, TASHKENT_RE } from './_delivery.js'
+import { quoteDelivery } from './_delivery.js'
 
 
 export default async (req, res) => {
@@ -60,13 +60,10 @@ async function quoteHandler(req, res) {
     return res.status(200).json({ ok: true, free: true, fee: 0, threshold, coverage: hasCoords ? 'ok' : 'unknown', eta_minutes });
   }
 
+  // Qamrov: shahar nomi ishonchsiz (Nominatim mahalla nomini qaytaradi),
+  // shuning uchun Toshkent bbox bo'yicha tekshiramiz.
   let coverage = 'unknown';
-  if (hasCoords) {
-    const city = await cityOf(lat, lon);
-    if (city == null) coverage = 'unknown';
-    else if (TASHKENT_RE.test(String(city).trim())) coverage = 'ok';
-    else coverage = 'outside';
-  }
+  if (hasCoords) coverage = (lat >= 41.10 && lat <= 41.52 && lon >= 69.00 && lon <= 69.60) ? 'ok' : 'outside';
 
   const q = await quoteDelivery({ address, subtotal, ...(hasCoords ? { lat, lon } : {}) });
   const fee = Math.max(0, Math.round(Number(q.price) || 0));
