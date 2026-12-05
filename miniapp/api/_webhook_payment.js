@@ -66,7 +66,9 @@ export const paymentHandler = async (req, res) => {
 
   if (st === 'success') {
     // summa tekshiruvi: mos kelmasa pul mijozga qaytariladi
-    if (total && Math.abs(amt - total) > 1) {
+    // Multicard amount tiyin yuboradi (ba'zan so'm): so'm yoki tiyin/100 mosligini qabul qilamiz
+    const amtOk = !total || Math.abs(amt - total) <= 1 || Math.abs(amt - total * 100) <= 100;
+    if (!amtOk) {
       console.error('payment webhook amount mismatch', { orderId: order.id, amt, total });
       return res.status(200).json({ success: false, message: 'Summa mos emas' });
     }

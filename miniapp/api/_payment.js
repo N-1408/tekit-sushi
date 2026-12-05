@@ -55,7 +55,9 @@ export async function createPayment(order) {
   if (!process.env.MULTICARD_APPLICATION_ID || !process.env.MULTICARD_SECRET || !process.env.MULTICARD_STORE_ID) {
     return { provider: 'multicard', status: 'unconfigured', pay_url: null };
   }
-  const amount = Number(order.grand_total ?? order.total) || 0;
+  // Multicard amount tiyinda (1 so'm = 100 tiyin): jonli testda 107 000 so'mlik
+  // buyurtma 107 000 kiritilganda sahifada "1 070 sum" chiqdi
+  const amount = Math.round((Number(order.grand_total ?? order.total) || 0) * 100);
   if (amount <= 0) return { provider: 'multicard', status: 'error', pay_url: null };
   try {
     const r = await mcCall('/payment/invoice', {
