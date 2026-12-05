@@ -396,6 +396,6 @@ export default async (req, res) => {
     return res.status(201).json({ ok: true, order_id: row.id, created_at: row.created_at, total: grandTotal, grand_total: grandTotal, delivery_fee: deliveryFee, duplicate , pay_url: (payInfo && payInfo.pay_url) || null });
   } catch (e) {
     console.error('order insert error', e);
-    return res.status(500).json({ ok: false, error: 'Server xatosi', stage: 'late' });
+    return res.status(500).json({ ok: false, error: 'Server xatosi', stage: 'late', detail: String((e && e.message) || e).slice(0, 200) });
   }
 };
