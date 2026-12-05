@@ -1175,13 +1175,13 @@ export function Sheet({ open, onClose, title, children, foot }: {
         style={{ opacity: Math.max(0, 1 - dy / 420), transition: drag ? 'none' : 'opacity .3s' }} />
       <div role="dialog" aria-modal="true"
         className={`${!entered && !moving ? 'anim-sheet ' : ''}absolute left-0 right-0 bottom-0 bg-[var(--sheet)] rounded-t-[26px] max-h-[90dvh] flex flex-col shadow-[0_-20px_60px_rgba(10,15,50,.25)] overscroll-contain select-none tk-sheet-lg lg:animate-none`}
-        style={{ transform: `translateY(${dy}px)`, transition: drag ? 'none' : 'transform .32s cubic-bezier(.32,.72,0,1)' }}>
+        style={{ ...(moving ? { transform: `translateY(${dy}px)` } : {}), transition: drag ? 'none' : 'transform .32s cubic-bezier(.32,.72,0,1)' }}>
         <div className="tk-sheet-handle" onTouchStart={onDown} onTouchMove={onMove} onTouchEnd={onEnd} onTouchCancel={onEnd}
           style={{ touchAction: 'none' }}>
-          <div className="pt-2.5 pb-1">
+          <div className="tk-sheet-pill pt-2.5 pb-1">
             <div className="w-10 h-1.5 rounded-full bg-[var(--line2)] mx-auto" />
           </div>
-          <div className="flex items-center justify-between px-5 pt-1.5 pb-1">
+          <div className="flex items-center justify-between px-5 pt-1.5 pb-1 lg:pt-4">
             <h3 className="text-[18px] font-extrabold">{title}</h3>
             <button onClick={onClose} className="press w-8 h-8 rounded-full bg-navy-soft grid place-items-center text-[var(--mut2)]"><IcX /></button>
           </div>
