@@ -4,7 +4,7 @@ import { useStore } from '../lib/store'
 import { lockPageScroll } from '../lib/scrolllock'
 import { TGA, hasNativeBack, haptic } from '../lib/tg'
 import { custOtpRequest, custOtpVerify, type Cust } from '../lib/api'
-import { IcChevL } from './ui'
+import { IcChevL, IcX } from './ui'
 
 const fmtD = (d: string) => {
   if (d.startsWith('998')) return [d.slice(0, 3), d.slice(3, 5), d.slice(5, 8), d.slice(8, 10), d.slice(10, 12)].filter(Boolean).join(' ')
@@ -33,6 +33,24 @@ export default function LoginModal({ open, onClose, initialPhoneD, onVerified }:
   const [err, setErr] = React.useState('')
   const stepRef = React.useRef(step)
   stepRef.current = step
+  /* Maydonlar nazor qilinmaydigan (uncontrolled) rejimda yuritiladi: ba'zi
+     vebviewlar (masalan Telegram Desktop) controlled inputda kiritilgan
+     belgilarni yutib yuboradi. Qiymat DOMda saqlanadi, holat faqat o'qish uchun. */
+  const phRef = React.useRef<HTMLInputElement>(null)
+  const codeRef = React.useRef<HTMLInputElement>(null)
+  const onPhInput = () => {
+    const el = phRef.current; if (!el) return
+    const digits = el.value.replace(/\D/g, '').slice(0, 12)
+    setPhone(digits); setErr('')
+    const f = fmtD(digits)
+    if (el.value !== f) { el.value = f; try { el.setSelectionRange(f.length, f.length) } catch {} }
+  }
+  const onCodeInput = () => {
+    const el = codeRef.current; if (!el) return
+    const digits = el.value.replace(/\D/g, '').slice(0, 6)
+    setCode(digits)
+    if (el.value !== digits) { el.value = digits; try { el.setSelectionRange(digits.length, digits.length) } catch {} }
+  }
 
   /* Ochilish: saqlangan raqam bo'lsa darhol kod qadamiga o'tamiz va kod yuboramiz */
   React.useEffect(() => {
@@ -124,14 +142,23 @@ export default function LoginModal({ open, onClose, initialPhoneD, onVerified }:
           >
             <IcChevL s={16} />
           </button>
+          <button
+            onClick={onClose}
+            aria-label="close"
+            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-[var(--panel)] border border-[var(--line2)] grid place-items-center text-[var(--mut2)] hover:text-[var(--ink)] active:scale-90 transition-all cursor-pointer"
+          >
+            <IcX s={16} />
+          </button>
           {step === 'phone' ? (
             <div>
               <div className="text-[17px] font-extrabold text-center">{t.login}</div>
               <div className="mt-5 mb-1.5 text-[12px] font-bold text-[var(--mut2)]">{t.phone}</div>
               <input
                 data-autofocus
-                value={fmtD(phone)}
-                onChange={(e) => { setPhone(e.target.value.replace(/\D/g, '').slice(0, 12)); setErr('') }}
+                ref={phRef}
+                defaultValue={fmtD(phone)}
+                onInput={onPhInput}
+                onChange={onPhInput}
                 type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="998 90 123 45 67"
                 className="w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[15px] font-semibold tracking-wide outline-none focus:border-navy"
               />
@@ -150,8 +177,10 @@ export default function LoginModal({ open, onClose, initialPhoneD, onVerified }:
               <p className="mt-1.5 text-[13.5px] text-[var(--mut2)] font-medium text-center">{t.otpSub.replace('{phone}', '+' + fmtD(phone))}</p>
               <input
                 data-autofocus
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                ref={codeRef}
+                defaultValue=""
+                onInput={onCodeInput}
+                onChange={onCodeInput}
                 inputMode="numeric" autoComplete="one-time-code" placeholder="––––––"
                 className="mt-3 w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[18px] font-extrabold tracking-[8px] text-center outline-none focus:border-navy"
               />

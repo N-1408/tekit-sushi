@@ -6,6 +6,7 @@ import { custLogout } from '../lib/api'
 import { TGA, haptic } from '../lib/tg'
 import { MapLinksModal } from '../components/Fulfillment'
 import { TopBar, IcPin, Sheet, IcClock, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ModeSwitcher, ThemeToggle, LangPicker, BrandLogo } from '../components/ui'
+import MapPicker from '../components/MapPicker'
 
 const ROW_ICON: Record<string, React.ReactNode> = {
   branches: <IcPin s={21} />,
@@ -15,7 +16,7 @@ const ROW_ICON: Record<string, React.ReactNode> = {
 }
 
 export default function Profile({ variant = 'page', onHistory }: { variant?: 'page' | 'panel'; onHistory?: () => void }) {
-  const { t, lang, myOrders, favs, role, user, openOb, ff, cust, setCust } = useStore()
+  const { t, lang, myOrders, favs, role, user, openOb, ff, cust, setCust, saveUser, showToast } = useStore()
   const nav = useNavigate()
   const [sheet, setSheet] = React.useState<null | 'branches' | 'contacts' | 'delivery' | 'about'>(null)
   const [mapFor, setMapFor] = React.useState<Branch | null>(null)
@@ -88,6 +89,8 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
   /* Webda profilga kirish: telefon SMS kod bilan tasdiqlanadi.
      Telegramda shaxs initData bilan tasdiqlangan — onboarding yetarli. */
   const [otpOpen, setOtpOpen] = React.useState(false)
+  /* Yetkazib berish manzili qatorini bosganda xarita ochiladi */
+  const [addrOpen, setAddrOpen] = React.useState(false)
   const inTg = !!(TGA as any)?.initData
   const titles: Record<string, string> = { branches: t.pBranches, contacts: t.pContacts, delivery: t.pDeliveryPay, about: t.pAbout }
 
@@ -120,7 +123,12 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
         </div>
         {user?.addr ? (
           <div className="mt-2.5 bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 py-1">
-            {infoRow(t.pAddress, <span className="max-w-[210px]">{user.addr}</span>)}
+            <button onClick={() => setAddrOpen(true)}
+              className="w-full flex items-center gap-3.5 py-3.5 text-left active:bg-navy-soft transition-colors cursor-pointer">
+              <span className="text-[14.5px] font-bold text-[var(--mut2)] shrink-0">{t.pAddress}</span>
+              <span className="flex-1 text-right text-[14.5px] truncate">{user.addr}</span>
+              <span style={{ color: 'var(--ink3)', display: 'grid' }}><IcChevR s={16} /></span>
+            </button>
           </div>
         ) : null}
 
@@ -189,6 +197,15 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
         {sheetBody()}
       </Sheet>
       <MapLinksModal branch={mapFor} onClose={() => setMapFor(null)} />
+
+      {/* Manzilni xaritadan o'zgartirish: saqlanganda profilga yoziladi */}
+      <MapPicker
+        open={addrOpen}
+        initial={user?.lat && user?.lon ? { lat: user.lat, lon: user.lon } : null}
+        onPick={(addr, lat, lon) => { saveUser({ addr, lat: lat ?? undefined, lon: lon ?? undefined }); setAddrOpen(false); showToast(addr) }}
+        onClose={() => setAddrOpen(false)}
+        t={t}
+      />
 
       {!inTg && (
         <LoginModal

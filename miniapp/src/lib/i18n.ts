@@ -279,7 +279,7 @@ export const T = {
     favTitle: 'Favorites', similar: 'Similar dishes',
     cartEmpty: 'Cart is empty', cartEmptySub: 'Pick something from the menu', toMenu: 'Back to menu', repeatOrder: 'Repeat last order',
     clearCart: 'Clear cart', subtotal: 'Items', delivery: 'Delivery', free: 'Free', total: 'Total',
-    checkout: 'Checkout', confirmOrder: 'Accept order', active: 'Active', archive: 'Archive', noActive: 'No active orders', noActiveSub: 'Place a new order', noArchive: 'Archive is empty', noArchiveSub: 'Completed orders will appear here', addCart: 'Add to cart', goCart: 'Go to cart', backMenu: 'Back to menu', cardAdd: 'Add to cart', cartLive: '{n} items in cart', historyTitle: 'Order history', ordersInProfile: 'Completed orders live in Profile → Order history',
+    checkout: 'Checkout', confirmOrder: 'Accept order', active: 'Active', archive: 'Archive', noActive: 'No active orders', noActiveSub: 'Place a new order', noArchive: 'Archive is empty', noArchiveSub: 'Completed orders will appear here', addCart: 'Add to cart', goCart: 'Go to cart', backMenu: 'Back to menu', cardAdd: 'Add to cart', cartLive: '{n} items in cart', cartLiveOne: '1 item in cart', historyTitle: 'Order history', ordersInProfile: 'Completed orders live in Profile → Order history',
     otpTitle: 'Verify your number', otpSub: 'We sent a code to {phone}', otpCode: 'Code from SMS (6 digits)', otpVerifyBtn: 'Verify', otpResend: 'Resend code', otpResendIn: 'Resend in {s}s', otpWrong: 'Wrong code. Try again.', otpFail: "Couldn't send the code. Try again later.", otpDevCode: 'Test mode: code {code}', otpVerified: 'Number verified',
  howGet: 'How do you get it?', deliveryMode: 'Delivery', pickup: 'Pickup',
     pAddress: 'Delivery location', address: 'Address', addressPh: 'District, street, house, intercom...',
@@ -402,5 +402,11 @@ export const T = {
 
   },
 } as const
+
+/* Savat yozuvi: inglizchada bitta buyum uchun "1 item" (ko'plik qoidasi). */
+export function cartLiveText(t: Trans, n: number): string {
+  if (n === 1 && 'cartLiveOne' in t) return String((t as { cartLiveOne?: string }).cartLiveOne)
+  return t.cartLive.replace('{n}', String(n))
+}
 
 export type Trans = typeof T.uz

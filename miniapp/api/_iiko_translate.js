@@ -105,12 +105,12 @@ const NAME_MAP = {
   'Сет Классик': ['Set Klassik', 'Classic set'],
   'Сет Коллектив': ['Set Kollektiv', 'Collective set'],
   'Сет Космик': ['Set Kosmik', 'Cosmic set'],
-  'Сет Лосось': ['Set Losos', 'Salmon set'],
+  'Сет Лосось': ['Set Losos', 'Salmon set small'],
   'Сет Межик': ['Set Meksika', 'Mexico set'],
   'Сет Микс': ['Set Miks', 'Mix set'],
   'Сет Нори': ['Set Nori', 'Nori set'],
   'Сет Премиум Кит': ['Set Premium Kit', 'Premium hit set'],
-  'Сет Салмон': ['Set Salmon', 'Salmon set'],
+  'Сет Салмон': ['Set Salmon', 'Salmon set XL'],
   'Сет Самурай': ['Set Samuray', 'Samurai set'],
   'Сет Соло': ['Set Solo', 'Solo set'],
   'Сет Спайс': ['Set Spays', 'Spice set'],
@@ -250,6 +250,19 @@ export async function applyTranslations() {
         [m[0], m[1], r.id]
       );
       applied++;
+    }
+    // 1b) Avvalgi xaritadan qolgan umumiy inglizcha nomni to'g'rilash:
+    // "Сет Салмон" (1.7 kg) va "Сет Лосось" (500 g) ikkalasi ham 'Salmon set' edi.
+    // Faqat hali admin o'z tarjimasini yozmagan qatorlarga tegadi.
+    const RENAMES = [
+      { ru: 'Сет Салмон', from: 'Salmon set', to: 'Salmon set XL' },
+      { ru: 'Сет Лосось', from: 'Salmon set', to: 'Salmon set small' },
+    ];
+    for (const r of RENAMES) {
+      await pool.query(
+        'UPDATE menu_items SET t_en = $2 WHERE t_ru = $1 AND t_en = $3 AND name_en IS NULL',
+        [r.ru, r.to, r.from]
+      );
     }
     // 2) Kategoriyalar
     const cats = (await pool.query(

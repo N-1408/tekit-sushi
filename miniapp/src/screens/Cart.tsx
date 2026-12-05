@@ -1,6 +1,7 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore, pName, pImg, isSpicy, type Product, type ModPick } from '../lib/store'
+import { cartLiveText } from '../lib/i18n'
 import { fmt } from '../lib/money'
 import { haptic } from '../lib/tg'
 import { TopBar, Qty, Empty, BigButton, IcX, IcStore, IcPlus, IcTruck, IcBin, IcBag, QtyStepper, SpicyBadge, setCartPanelOpen } from '../components/ui'
@@ -156,7 +157,7 @@ export default function Cart({ variant = 'page', onCheckout }: { variant?: 'page
         <>
           {/* Sarlavha qatori: mahsulot soni chapda, "Tozalash" o'ngda. */}
           <div className="px-4 mt-4 flex items-center justify-between lg:max-w-[1240px] lg:mx-auto lg:px-0">
-            <div className="text-[13px] font-bold text-[var(--mut2)]">{t.cartLive.replace('{n}', String(nItems))}</div>
+            <div className="text-[13px] font-bold text-[var(--mut2)]">{cartLiveText(t, nItems)}</div>
             <button onClick={() => { haptic('light'); clearCart() }}
               className="press text-[12.5px] font-bold text-[var(--mut2)] active:text-red-500">{t.clearCart}</button>
           </div>
