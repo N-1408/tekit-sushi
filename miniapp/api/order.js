@@ -1,6 +1,7 @@
 import { getPool } from './_db.js';import { cors, rateLimit, tgUserFrom } from './_verify.js';
 import { createDelivery, quoteDelivery, cityOf, TASHKENT_RE } from './_delivery.js';
 import { createIikoOrder } from './_iiko.js';
+import { createPayment } from './_payment.js';
 import { notifyUser } from './_notify.js';
 import { BRANCHES, BRANCH_IDS, pickupCfgFrom, readSettings, tkNow } from './_fulfillment.js';
 
@@ -40,6 +41,9 @@ function ensureSchema() {
        ALTER TABLE orders ADD COLUMN IF NOT EXISTS client_ref text;
        ALTER TABLE orders ADD COLUMN IF NOT EXISTS lat double precision;
        ALTER TABLE orders ADD COLUMN IF NOT EXISTS lon double precision;
+       ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_external_id text;
+       ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_url text;
+       ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_data jsonb;
        ALTER TABLE orders ADD COLUMN IF NOT EXISTS iiko_order_id text;
        CREATE UNIQUE INDEX IF NOT EXISTS orders_client_ref_uidx ON orders (client_ref);`
     ).then(() => true).catch(e => { console.error('ensureSchema', e); return false; });
@@ -345,12 +349,27 @@ export default async (req, res) => {
     if (!row) return res.status(500).json({ ok: false, error: 'Server xatosi' });
     // Adapterlar: to'lov va yetkazib berish (mock rejimda no-op, shartnoma kelsa ishlaydi)
     if (!duplicate) {
-      try {
-        const delivery = await createDelivery({ id: row.id, address: o.address, phone, name, note: o.note, total: finalTotal });
-        if (delivery.provider !== 'own' && delivery.external_id) {
-          await pool.query('UPDATE orders SET delivery_external_id=$1, delivery_status=$2 WHERE id=$3', [String(delivery.external_id), delivery.status, row.id]);
-        }
-      } catch (de) { console.error('delivery adapter', de?.message); }
+      // Onlayn to'lov (Multicard): invoys ochiladi; taksi faqat to'lov tasdiqlanganda chaqiriladi
+      const onlinePay = o.payment === 'online' && grandTotal > 0;
+      let payInfo = null;
+      if (onlinePay) {
+        try {
+          payInfo = await createPayment({ id: row.id, total: finalTotal, grand_total: grandTotal, lang: o.lang });
+          await pool.query(
+            'UPDATE orders SET payment_external_id=$2, payment_url=$3 WHERE id=$1',
+            [String(row.id), payInfo.external_id ? String(payInfo.external_id) : null, payInfo.pay_url || null]
+          );
+        } catch (pe) { console.error('payment invoice', pe?.message); payInfo = { pay_url: null }; }
+      }
+      // Adapter: yetkazib berish (onlayn to'lovda to'lovdan keyin, webhook ichida)
+      if (!onlinePay) {
+        try {
+          const delivery = await createDelivery({ id: row.id, address: o.address, phone, name, note: o.note, total: finalTotal });
+          if (delivery.provider !== 'own' && delivery.external_id) {
+            await pool.query('UPDATE orders SET delivery_external_id=$1, delivery_status=$2 WHERE id=$3', [String(delivery.external_id), delivery.status, row.id]);
+          }
+        } catch (de) { console.error('delivery adapter', de?.message); }
+      }
       // iiko: buyurtma oshxonaga yuboriladi (xato bo'lsa ham buyurtma saqlanadi)
       try {
         const iiko = await createIikoOrder(pool, {
@@ -370,11 +389,11 @@ export default async (req, res) => {
         const lines = cleanItems.map(i => `• ${(o.items || []).find(x => x && x.id === i.id)?.title || i.id} ×${i.q}`).join('\n');
         const payTxt = o.payment === 'cash'
           ? (changeAmount ? `Naqd pul, qaytim ${changeAmount.toLocaleString('ru-RU')} so'm` : 'Naqd pul')
-          : 'Kartaga o\u02bbtkazish';
+          : o.payment === 'online' ? 'Onlayn toʻlov (havola yuboriladi)' : 'Kartaga oʻtkazish';
         void notifyUser(tgId, `<b>Buyurtma #${row.id} qabul qilindi</b>\n${lines}\n\nJami: ${grandTotal.toLocaleString('ru-RU')} so'm${deliveryFee ? `\nYetkazib berish: ${deliveryFee.toLocaleString('ru-RU')} so'm` : ''}\nTo'lov: ${payTxt}\n\nTasdiqlash haqida alohida xabar beramiz. Rahmat! \u2764\uFE0F`).catch(() => {});
       }
     }
-    return res.status(201).json({ ok: true, order_id: row.id, created_at: row.created_at, total: grandTotal, grand_total: grandTotal, delivery_fee: deliveryFee, duplicate });
+    return res.status(201).json({ ok: true, order_id: row.id, created_at: row.created_at, total: grandTotal, grand_total: grandTotal, delivery_fee: deliveryFee, duplicate , pay_url: (payInfo && payInfo.pay_url) || null });
   } catch (e) {
     console.error('order insert error', e);
     return res.status(500).json({ ok: false, error: 'Server xatosi' });

@@ -1,45 +1,111 @@
-import { getPool } from './_db.js';import { cors } from './_verify.js';
-import { checkPaymentWebhookSecret } from './_payment.js';
+import { getPool } from './_db.js';
+import { cors } from './_verify.js';
+import { checkMulticardSign, checkPaymentWebhookSecret } from './_payment.js';
+import { createDelivery } from './_delivery.js';
 
+// Multicard holatlari: draft | progress | success | error | revert
+const LEGACY = {
+  paid: 'success', success: 'success', completed: 'success',
+  failed: 'error', error: 'error',
+  revert: 'revert', refunded: 'revert',
+};
+
+function safeParse(raw) {
+  try { return JSON.parse(raw); } catch {
+    try { return (0, eval)(`(${raw})`); } catch { return null; }
+  }
+}
 
 export const paymentHandler = async (req, res) => {
   cors(res, 'POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'POST only' });
-  const secret = req.headers['x-webhook-secret'] || req.body?.secret;
-  if (!checkPaymentWebhookSecret(secret)) return res.status(401).json({ ok: false, error: 'Bad secret' });
-  try {
-    const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-    console.log('payment webhook', JSON.stringify({ order_id: b.order_id ?? b.external_id ?? b.merchant_trans_id, status: b.status, amount: b.amount }));
-    const orderId = b.order_id || b.external_id || b.merchant_trans_id;
-    if (!orderId) return res.status(400).json({ ok: false, error: 'order_id yo\u02bbq' });
 
-    // buyurtma bazadan o'qiladi: summa va holatiga ishonch faqat bazaga
-    const q = await getPool().query(`SELECT id, total, payment_status FROM orders WHERE id=$1`, [String(orderId)]);
-    if (!q.rows.length) return res.status(404).json({ ok: false, error: 'Buyurtma topilmadi' });
-    const order = q.rows[0];
+  const raw = typeof req.body === 'string' ? req.body : null;
+  const b = raw ? safeParse(raw) : (req.body || {});
+  if (!b || typeof b !== 'object') return res.status(400).json({ success: false, message: 'bad body' });
 
-    const paid = b.status === 'paid' || b.status === 'success' || b.status === 'completed';
-    // idempotentlik: allaqachon to'langan bo'lsa hech narsa o'zgarmaydi
-    if (order.payment_status === 'paid') return res.status(200).json({ ok: true, already: true });
-
-    if (paid) {
-      // summa tekshiruvi: provayder bergan summa buyurtma summasiga teng bo'masa to'langan deb belgilanmaydi
-      const amt = Number(b.amount);
-      if (b.amount != null && amt && Math.abs(amt - Number(order.total)) > 1) {
-        console.error('payment webhook amount mismatch', { orderId, amt, total: order.total });
-        return res.status(409).json({ ok: false, error: 'Summa mos emas' });
-      }
-      await getPool().query(
-        `UPDATE orders SET payment_status='paid', paid_at=now() WHERE id=$1 AND payment_status <> 'paid'`,
-        [String(orderId)]
-      );
-    } else if (order.payment_status !== 'paid') {
-      await getPool().query(`UPDATE orders SET payment_status='failed' WHERE id=$1`, [String(orderId)]);
-    }
-    return res.status(200).json({ ok: true });
-  } catch (e) {
-    console.error('payment webhook', e?.message);
-    return res.status(500).json({ ok: false });
+  const mcConfigured = !!(process.env.MULTICARD_SECRET && process.env.MULTICARD_APPLICATION_ID);
+  let verified = false;
+  if (mcConfigured && checkMulticardSign(b)) verified = true;
+  else if (checkPaymentWebhookSecret(req.headers['x-webhook-secret'] || req.body?.secret)) verified = true;
+  if (!verified) {
+    console.error('payment webhook rejected', JSON.stringify({ uuid: b.uuid, invoice_id: b.invoice_id, status: b.status }).slice(0, 200));
+    return res.status(403).json({ success: false, message: 'Bad sign' });
   }
+
+  const st = b.status == null ? 'success' : (LEGACY[String(b.status)] || String(b.status));
+  // draft/progress: hali to'lov yakunlanmadi, success qaytaramiz va webhook holatini kutamiz
+  if (st === 'draft' || st === 'progress') return res.status(200).json({ success: true });
+
+  // buyurtma: invoice_id = bizning order id, uuid = Multicard tranzaksiya id
+  const orderId = b.invoice_id || b.order_id || b.external_id || null;
+  let order = null;
+  if (orderId) {
+    const q = await getPool().query(
+      `SELECT id, total, grand_total, delivery_type, delivery_status, payment_status, address, name, phone, note
+       FROM orders WHERE id=$1`, [String(orderId)]
+    );
+    if (q.rows.length) order = q.rows[0];
+  }
+  if (!order && b.uuid) {
+    const q = await getPool().query(
+      `SELECT id, total, grand_total, delivery_type, delivery_status, payment_status, address, name, phone, note
+       FROM orders WHERE payment_external_id=$1`, [String(b.uuid)]
+    );
+    if (q.rows.length) order = q.rows[0];
+  }
+  if (!order) {
+    // invoys bizda yo'q: pul mijozga qaytishi uchun success:false
+    console.error('payment webhook: order not found', { invoice_id: b.invoice_id, uuid: b.uuid });
+    return res.status(200).json({ success: false, message: 'Invoice topilmadi' });
+  }
+
+  const amt = Number(b.amount) || 0;
+  const total = Number(order.grand_total ?? order.total) || 0;
+
+  if (st === 'success') {
+    // summa tekshiruvi: mos kelmasa pul mijozga qaytariladi
+    if (total && Math.abs(amt - total) > 1) {
+      console.error('payment webhook amount mismatch', { orderId: order.id, amt, total });
+      return res.status(200).json({ success: false, message: 'Summa mos emas' });
+    }
+    // idempotentlik: allaqachon to'langan bo'lsa ham success qaytaramiz
+    if (order.payment_status === 'paid') return res.status(200).json({ success: true, message: 'already paid' });
+    await getPool().query(
+      `UPDATE orders SET payment_status='paid', paid_at=now(),
+              payment_external_id=COALESCE(payment_external_id,$2),
+              payment_url=COALESCE(payment_url,$3)
+       WHERE id=$1 AND payment_status <> 'paid'`,
+      [String(order.id), b.uuid ? String(b.uuid) : null, b.receipt_url ? String(b.receipt_url) : null]
+    );
+    // To'lovdan keyin taksi avtomatik chaqiriladi (onlayn to'lovda buyurtma paytdan keyin yuboriladi)
+    if (order.delivery_type === 'delivery' && !order.delivery_status) {
+      try {
+        const d = await createDelivery({
+          id: order.id, address: order.address, phone: order.phone,
+          name: order.name, note: order.note, total,
+        });
+        if (d.provider !== 'own' && d.external_id) {
+          await getPool().query('UPDATE orders SET delivery_external_id=$1, delivery_status=$2 WHERE id=$3', [String(d.external_id), d.status, order.id]);
+        }
+      } catch (de) { console.error('delivery after payment', de?.message); }
+    }
+    return res.status(200).json({ success: true, message: 'ok' });
+  }
+
+  if (st === 'error') {
+    if (order.payment_status !== 'paid') {
+      await getPool().query(`UPDATE orders SET payment_status='failed' WHERE id=$1 AND payment_status <> 'paid'`, [String(order.id)]);
+    }
+    return res.status(200).json({ success: true });
+  }
+
+  if (st === 'revert') {
+    // pul mijozga qaytarildi
+    await getPool().query(`UPDATE orders SET payment_status='refunded' WHERE id=$1`, [String(order.id)]);
+    return res.status(200).json({ success: true });
+  }
+
+  return res.status(200).json({ success: true });
 };

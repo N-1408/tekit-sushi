@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS orders (
   delivery_external_id TEXT,
   delivery_status     TEXT,
   delivery_data       JSONB,               -- Millennium webhook: haydovchi, mashina, kordinata, summa
+  payment_external_id TEXT,
+  payment_url         TEXT,
   delivery_fee        INT DEFAULT 0,
   grand_total         INT,                 -- total - discount + delivery_fee
   client_ref          TEXT,                -- dublikatdan saqlash (idempotentlik)

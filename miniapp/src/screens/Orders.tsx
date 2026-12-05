@@ -11,6 +11,10 @@ const ARCHIVE = ['done', 'cancelled']
 export function statusLabel(s: string, t: any) {
   return (t as any)[`st_${s}`] || s
 }
+function payLabel(s: string | null | undefined, t: any) {
+  if (!s) return ''
+  return s === 'paid' ? t.payPaid : s === 'failed' ? t.payFailed : s === 'refunded' ? t.payRefunded : t.payPending
+}
 export const CHIP_STYLE: Record<string, string> = {
   new: 'bg-[var(--chip-new-bg)] text-[var(--chip-new)]',
   confirmed: 'bg-[var(--chip-cf-bg)] text-[var(--chip-cf)]',
@@ -89,7 +93,7 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
             {o.status === 'done' ? '✓ ' : ''}
             {statusLabel(o.status, t)}
           </span>
-          <span className="text-[11px] font-semibold text-[var(--mut2)]">{o.mode === 'delivery' ? t.deliveryMode : t.pickup} · {o.pay === 'cash' ? t.cash : t.cardTransfer}</span>
+          <span className="text-[11px] font-semibold text-[var(--mut2)]">{o.mode === 'delivery' ? t.deliveryMode : t.pickup} · {o.pay === 'cash' ? t.cash : o.pay === 'online' && o.payStatus ? payLabel(o.payStatus, t) : t.cardTransfer}</span>
         </div>
         {o.mode === 'pickup' && (o.branch || o.when) && (
           <div className="mt-1 text-[12px] font-semibold text-[var(--mut2)]">
@@ -126,7 +130,7 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
         </span>
       </div>
       <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[11px] font-semibold text-[var(--mut2)]">
-        <span>{o.mode === 'delivery' ? t.deliveryMode : t.pickup} · {o.pay === 'cash' ? t.cash : t.cardTransfer}</span>
+        <span>{o.mode === 'delivery' ? t.deliveryMode : t.pickup} · {o.pay === 'cash' ? t.cash : o.pay === 'online' && o.payStatus ? payLabel(o.payStatus, t) : t.cardTransfer}</span>
         <span>· {ago(o.at, t)}</span>
       </div>
       {o.mode === 'delivery' && o.addr && (

@@ -22,7 +22,7 @@ export default function Checkout() {
   const [phoneD, setPhoneD] = React.useState(digitsOf(last?.phone || user?.phone || ''))
   const fmtPhone = (d: string) => [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ')
   const [addr, setAddr] = React.useState(last?.addr || user?.addr || '')
-  const pay = 'cash' as const
+  const [pay, setPay] = React.useState<'cash' | 'online'>('cash')
   const [changeAmt, setChangeAmt] = React.useState('')
   const [note, setNote] = React.useState('')
   const [busy, setBusy] = React.useState(false)
@@ -165,6 +165,11 @@ export default function Checkout() {
       } else {
         const j = await r.json()
         setDone({ oid: j.order_id })
+        if (j.pay_url) {
+          const w = (window as any).Telegram?.WebApp
+          if (w?.openLink) w.openLink(j.pay_url)
+          else window.location.href = j.pay_url
+        }
         saveMyOrder({ oid: j.order_id, at: new Date().toISOString(), status: 'new', items, sum: j.grand_total ?? grand, mode, pay, addr: mode === 'delivery' ? addr : branchLabel(t, pickup?.branch, ff.branches, lang), name, phone: '+998' + phoneD, branch: mode === 'pickup' && pickup ? pickup.branch : null, when: pickupWhen, fee: mode === 'delivery' ? dFee : 0, discount })
         clearCart()
         idemRef.current = ''
@@ -260,12 +265,16 @@ export default function Checkout() {
 
             <Line label={t.payment}>
               <div className="flex gap-2">
-                <span className={chip(true)}><span className="inline-flex items-center justify-center gap-1.5"><IcCash s={15} />{t.cash}</span></span>
-                <span aria-disabled="true" className={chip(false) + ' relative inline-flex items-center justify-center gap-1.5 opacity-55 select-none cursor-not-allowed'}>
-                  <IcCard s={15} />{t.payCard}
-                  <span className="absolute -top-2 right-1.5 text-[9.5px] font-extrabold px-1.5 py-0.5 rounded-full bg-[var(--promo)] text-[var(--promo-ink)] leading-none">{t.paySoonBadge}</span>
-                </span>
+                <button type="button" onClick={() => setPay('cash')} className={chip(pay === 'cash')}>
+                  <span className="inline-flex items-center justify-center gap-1.5"><IcCash s={15} />{t.cash}</span>
+                </button>
+                <button type="button" onClick={() => setPay('online')} className={chip(pay === 'online')}>
+                  <span className="inline-flex items-center justify-center gap-1.5"><IcCard s={15} />{t.payCard}</span>
+                </button>
               </div>
+              {pay === 'online' && (
+                <div className="mt-2.5 bg-navy-soft rounded-xl px-3 py-2.5 text-[13px] font-semibold text-[var(--acc)] leading-snug">{t.payOnlineHint}</div>
+              )}
               {pay === 'cash' && (
                 <div className="mt-2.5 space-y-2.5">
                   <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 text-[13.5px] font-semibold text-amber-800 leading-snug">{t.cashWarn}</div>

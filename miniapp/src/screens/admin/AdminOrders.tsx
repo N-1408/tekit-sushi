@@ -175,6 +175,11 @@ function Body() {
               </>
             )
           })()}
+          {o.payment === 'online' && (
+            <div className="text-[11.5px] font-semibold text-[var(--mut)]">
+              Toʻlov holati: {o.payment_status || 'pending'}{o.payment_url && o.payment_status !== 'paid' ? ' · havola mavjud' : ''}
+            </div>
+          )}
           {o.status_note && <div className="text-[11.5px] font-semibold text-[var(--mut)]">{o.status_note}</div>}
           {o.iiko_error && <div className="text-[11.5px] font-semibold text-red-600">iiko: {o.iiko_error}</div>}
           {o.iiko_order_id && <div className="text-[11px] font-semibold text-emerald-700">iiko ✓ {String(o.iiko_order_id).slice(0, 8)}</div>}

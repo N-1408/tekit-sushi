@@ -1,45 +1,102 @@
+import crypto from 'crypto';
 import { safeEqual } from './_verify.js';
 
-// To'lov adapter qatlami: PAYMENT_PROVIDER = manual | rhmt | payme
-// Shartnoma kelsa faqat env o'zgaradi: RHMT_STORE_ID, RHMT_TOKEN, PAYME_MERCHANT_ID, PAYME_KEY
+// To'lov adapter qatlami: PAYMENT_PROVIDER = manual | multicard
+// Multicard (docs.multicard.uz): POST /auth -> Bearer token (24 soat),
+// POST /payment/invoice -> checkout_url (to'lov sahifasi).
+// Callback sign: success uchun md5("{store_id}{invoice_id}{amount}{secret}"),
+// webhook holati uchun md5("{uuid}{amount}{secret}").
 const APP_ORIGIN = process.env.APP_ORIGIN || '';
+const MC_API = (process.env.MULTICARD_API_URL || 'https://mesh.multicard.uz').replace(/\/+$/, '');
+const MC_LANG = process.env.MULTICARD_LANG || 'ru';
+
+let mcToken = null;
+let mcTokenAt = 0;
+
+async function mcAuth(force = false) {
+  if (!force && mcToken && Date.now() - mcTokenAt < 20 * 3600 * 1000) return mcToken;
+  const r = await fetch(`${MC_API}/auth`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      application_id: process.env.MULTICARD_APPLICATION_ID || '',
+      secret: process.env.MULTICARD_SECRET || '',
+    }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.token) throw new Error(`multicard auth ${r.status}`);
+  mcToken = String(j.token);
+  mcTokenAt = Date.now();
+  return mcToken;
+}
+
+async function mcCall(path, payload, retry = true) {
+  const token = await mcAuth();
+  const r = await fetch(`${MC_API}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  });
+  // token eskirsa bir marta yangilab qaytatamiz
+  if (r.status === 401 && retry) {
+    await mcAuth(true);
+    return mcCall(path, payload, false);
+  }
+  const j = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, body: j };
+}
 
 export async function createPayment(order) {
   const provider = (process.env.PAYMENT_PROVIDER || 'manual').trim().toLowerCase();
-  if (provider === 'manual' || !provider) {
-    // naqd pul / kartaga o'tkazish: tashqi API kerak emas
-    return { provider: 'manual', status: 'pending' };
+  if (provider !== 'multicard') {
+    // naqd pul / boshqa provayder: tashqi API kerak emas
+    return { provider: provider || 'manual', status: 'pending', pay_url: null };
   }
-  if (provider === 'rhmt') {
-    // Rahmat PAY (open.rhmt.uz) shartnomadan keyin aniqlashtiriladi
-    const url = process.env.RHMT_API_URL; // TODO shartnomadan
-    if (!url || !process.env.RHMT_TOKEN) return { provider: 'rhmt', status: 'unconfigured' };
-    try {
-      const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.RHMT_TOKEN}` },
-        body: JSON.stringify({
-          store_id: process.env.RHMT_STORE_ID,
-          order_id: String(order.id),
-          amount: order.total,
-          callback_url: `${APP_ORIGIN}/api/webhook/payment`,
-        }),
-      });
-      const j = await r.json().catch(() => ({}));
-      return { provider: 'rhmt', status: r.ok ? 'pending' : 'error', pay_url: j.pay_url || j.payment_url || null, raw: j };
-    } catch (e) {
-      console.error('rhmt createPayment', e?.message);
-      return { provider: 'rhmt', status: 'error' };
+  if (!process.env.MULTICARD_APPLICATION_ID || !process.env.MULTICARD_SECRET || !process.env.MULTICARD_STORE_ID) {
+    return { provider: 'multicard', status: 'unconfigured', pay_url: null };
+  }
+  const amount = Number(order.grand_total ?? order.total) || 0;
+  if (amount <= 0) return { provider: 'multicard', status: 'error', pay_url: null };
+  try {
+    const r = await mcCall('/payment/invoice', {
+      store_id: Number(process.env.MULTICARD_STORE_ID),
+      amount,
+      invoice_id: String(order.id),
+      lang: MC_LANG,
+      return_url: `${APP_ORIGIN}/orders`,
+      callback_url: `${APP_ORIGIN}/api/webhook/payment`,
+    });
+    const d = r.ok && r.body && r.body.success ? (r.body.data || {}) : null;
+    if (!d || !d.checkout_url) {
+      console.error('multicard invoice', r.status, JSON.stringify(r.body || {}).slice(0, 300));
+      return { provider: 'multicard', status: 'error', pay_url: null, raw: r.body };
     }
+    return { provider: 'multicard', status: 'pending', pay_url: d.checkout_url, external_id: d.uuid || null, raw: d };
+  } catch (e) {
+    console.error('multicard createPayment', e?.message);
+    return { provider: 'multicard', status: 'error', pay_url: null };
   }
-  if (provider === 'payme') {
-    // TODO Payme merchant shartnomasi
-    return { provider: 'payme', status: 'unconfigured' };
-  }
-  return { provider: 'manual', status: 'pending' };
 }
 
-// Webhook /api/webhook/payment dagi so'rovni tekshirish
+// Multicard callback imzosini tekshirish
+export function checkMulticardSign(body) {
+  const secret = process.env.MULTICARD_SECRET;
+  if (!secret || !body) return false;
+  const s = String(body.sign || '');
+  if (!s) return false;
+  const a = Number(body.amount) || 0;
+  let expected;
+  if (body.status != null) {
+    // webhook (holat o'zgarishi): {uuid}{amount}{secret}
+    expected = crypto.createHash('md5').update(`${body.uuid}${a}${secret}`).digest('hex');
+  } else {
+    // success callback: {store_id}{invoice_id}{amount}{secret}
+    expected = crypto.createHash('md5').update(`${body.store_id}${body.invoice_id}${a}${secret}`).digest('hex');
+  }
+  return safeEqual(s, expected);
+}
+
+// Boshqa provayderlar uchun eski maxfiy so'z tekshiruvi
 export function checkPaymentWebhookSecret(secret) {
   const expected = process.env.PAYMENT_WEBHOOK_SECRET;
   return !!expected && safeEqual(secret, expected);
