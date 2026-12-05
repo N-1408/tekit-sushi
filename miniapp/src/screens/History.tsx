@@ -10,7 +10,7 @@ export default function History() {
   const arc = myOrders.filter((o: MyOrder) => ['done', 'cancelled'].includes(o.status))
 
   return (
-    <div className="pb-28">
+    <div className="pb-[calc(160px+var(--sab))] lg:pb-28">
       <TopBar title={t.historyTitle} />
       {!ordersLoaded ? (
         <div className="px-4 mt-4 space-y-2.5" aria-hidden="true">

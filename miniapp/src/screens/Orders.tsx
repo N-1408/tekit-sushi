@@ -153,7 +153,7 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
   )
 
   return (
-    <div className={panel ? 'pb-4' : 'pb-28'}>
+    <div className={panel ? 'pb-4' : 'pb-[calc(160px+var(--sab))] lg:pb-28'}>
       {!panel && <TopBar title={t.tabOrders} />}
       {/* Savat uslubidagi sarlavha qatori: chapda son, o'ngda Faol/Arxiv almashinuvi */}
       <div className="flex items-center justify-between px-4 mt-1">
