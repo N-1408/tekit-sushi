@@ -376,6 +376,7 @@ export default async (req, res) => {
           id: row.id, address: o.address || null, branch: o.branch || null,
           phone, name, note: o.note || null, items: storedItems,
           total: finalTotal, grand_total: grandTotal, delivery_type: o.delivery_type,
+          promo_code: promoCode, discount,
         });
         if (iiko && iiko.iikoId) {
           await pool.query('UPDATE orders SET iiko_order_id=$1, iiko_error=NULL WHERE id=$2', [String(iiko.iikoId), row.id]);

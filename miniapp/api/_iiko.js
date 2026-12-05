@@ -2,6 +2,7 @@
 // Hobby rejada 12 funksiya limiti: alohida funksiya emas, admin.js ichidan chaqiriladi.
 // Maxfiy qiymatlar faqat env'dan o'qiladi, javoblarga chiqarilmaydi.
 import { registerThumbs } from './_thumbs.js';
+import { applyTranslations } from './_iiko_translate.js';
 
 const BASE = (process.env.IIKO_BASE_URL || 'https://api-ru.iiko.services').replace(/\/+$/, '');
 
@@ -488,6 +489,8 @@ export async function syncMenu(pool, { activate = true } = {}) {
 
   // Rasmlar: har bir sinxron iiko rasmlarini /api/img orqali xizmatga tayyorlaydi.
   await registerThumbs(pool);
+  // Menyu matnlarini tillarga tarjima qilish (qo'lda xarita + AI)
+  await applyTranslations();
 
   const summary = {
     source: srcName,
@@ -549,6 +552,29 @@ const BRANCH_TO_ORG = {
 };
 
 const tgCache = {}; // orgId -> { id, at }
+
+// Promokod chegirmasi iiko'da biror chegirma turi orqali yoziladi.
+// IIKO_DISCOUNT_TYPE_ID berilgan bo'lsa shu ishlatiladi, aks holda nomi
+// promo/sayt/промо o'xshagan birinchi tur tanlanadi va 10 daqiqa keshlanadi.
+const discCache = {}; // orgId -> { id, at }
+async function promoDiscountTypeId(orgId, token) {
+  const envId = (process.env.IIKO_DISCOUNT_TYPE_ID || '').trim();
+  if (envId) return envId;
+  const c = discCache[orgId];
+  if (c && Date.now() - c.at < 10 * 60 * 1000) return c.id;
+  try {
+    const rr = await raw('/api/1/discounts', token, { organizationIds: [orgId] });
+    const list = (rr.data && (rr.data.discounts || rr.data)) || [];
+    if (!Array.isArray(list) || !list.length) return null;
+    const pick = list.find((d) => /promokod|promo|sayt|промо|сайт/i.test(String(d && d.name || ''))) || list[0];
+    const id = (pick && pick.id) || null;
+    discCache[orgId] = { id, at: Date.now() };
+    return id;
+  } catch (e) {
+    console.error('iiko discounts', e && e.message);
+    return null;
+  }
+}
 async function firstTerminalGroup(orgId) {
   const c = tgCache[orgId];
   if (c && c.id && Date.now() - c.at < 5 * 60 * 1000) return c.id;
@@ -594,14 +620,25 @@ export async function createIikoOrder(pool, order) {
     if (!iikoItems.length) return { skipped: true, reason: 'no_iiko_items' };
 
     const isPickup = order.delivery_type === 'pickup';
+    const discountSum = Math.round(Number(order.discount) || 0);
+    let discounts = null;
+    if (discountSum > 0) {
+      try {
+        const typeId = await promoDiscountTypeId(orgId, await getToken());
+        if (typeId) discounts = [{ discountTypeId: typeId, sum: discountSum, type: 'RMS' }];
+      } catch (de) { console.error('iiko discount type', de && de.message); }
+    }
+    const commentParts = [order.note, order.name ? `Ism: ${order.name}` : null,
+      order.promo_code ? `Promokod: ${order.promo_code}` : null].filter(Boolean);
     const orderBody = {
       items: iikoItems,
       phone: order.phone || '',
       orderServiceType: isPickup ? 'DeliveryPickUp' : 'DeliveryByCourier',
       customer: { name: String(order.name || '').slice(0, 120), type: 'regular' },
-      customerComment: [order.note, order.name ? `Ism: ${order.name}` : null].filter(Boolean).join('; ') || undefined,
+      customerComment: commentParts.join('; ') || undefined,
       payments: [{ paymentTypeKind: 'Cash', sum: Number(order.grand_total || order.total) || 0 }],
     };
+    if (discounts) orderBody.discounts = discounts;
     if (!isPickup && order.address) {
       orderBody.deliveryPoint = { address: { street: { name: String(order.address) }, house: '' } };
     }
@@ -610,7 +647,12 @@ export async function createIikoOrder(pool, order) {
     }
     const terminalGroupId = await firstTerminalGroup(orgId).catch(() => null);
     const payload = { organizationId: orgId, ...(terminalGroupId ? { terminalGroupId } : {}), order: orderBody };
-    const rr = await raw('/api/1/deliveries/create', await getToken(), payload);
+    let rr = await raw('/api/1/deliveries/create', await getToken(), payload);
+    // iiko chegirma turini rad etsa, buyurtma baribir yetsin: chegirmasiz qayta urinish.
+    if (rr.status !== 200 && discounts && /discount|chegirma|промо|скидк/i.test(JSON.stringify(rr.data || ''))) {
+      delete orderBody.discounts;
+      rr = await raw('/api/1/deliveries/create', await getToken(), payload);
+    }
     if (rr.status !== 200 || !rr.data) {
       const msg = (rr.data && (rr.data.errorDescription || rr.data.error || rr.data.description)) || `HTTP ${rr.status}`;
       return { ok: false, error: String(msg).slice(0, 300) };

@@ -63,6 +63,28 @@ export default function Cart({ variant = 'page' }: { variant?: 'page' | 'panel' 
   const fdPct = Math.min(1, sum / threshold)
   const fdDone = left <= 0
 
+  /* Yetkazib berish narxi: manzil saqlangan bo'lsa haqiqiy taklif olinadi
+     (Millennium), hali yo'q bo'lsa admin sozlamasidagi standart ko'rinadi.
+     Shu tarzda narx buyurtma tugmasidan oldin ham to'g'ri bo'ladi. */
+  const [dFee, setDFee] = React.useState<number | null>(null)
+  const addrKey = mode === 'delivery' ? (user?.addr || '') : ''
+  React.useEffect(() => {
+    if (!addrKey) { setDFee(null); return }
+    let dead = false
+    const tm = setTimeout(async () => {
+      try {
+        const r = await fetch('/api/delivery-quote', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subtotal: sum, address: addrKey, lat: user?.lat ?? undefined, lon: user?.lon ?? undefined }),
+        })
+        const j = r.ok ? await r.json() : null
+        if (!dead && j?.ok) setDFee(j.free ? 0 : (Number(j.fee) || 0))
+      } catch { /* standart qiymat qoladi */ }
+    }, 300)
+    return () => { dead = true; clearTimeout(tm) }
+  }, [addrKey, user?.lat, user?.lon, sum >= threshold])
+  const fee = mode === 'delivery' ? (sum >= threshold ? 0 : (dFee ?? deliveryCfg?.fee ?? 0)) : 0
+
   /* O'chirishda silliq yiqilish. reduced-motion bo'lsa darhol o'chadi. */
   const [leaving, setLeaving] = React.useState<Record<string, boolean>>({})
   const remove = (id: string) => {
@@ -98,7 +120,7 @@ export default function Cart({ variant = 'page' }: { variant?: 'page' | 'panel' 
           <div className="min-w-0">
             <div className="text-[10.5px] font-bold text-[var(--mut2)] leading-tight">{t.total}</div>
             <div className="text-[15.5px] font-extrabold tabular-nums whitespace-nowrap">
-              {fmt(sum + (mode === 'delivery' ? (deliveryCfg?.fee || 0) : 0))} <span className="text-[10px] font-bold text-[var(--mut2)]">UZS</span>
+              {fmt(sum + fee)} <span className="text-[10px] font-bold text-[var(--mut2)]">UZS</span>
             </div>
           </div>
           <button onClick={() => { haptic(); nav('/checkout') }}
@@ -193,7 +215,7 @@ export default function Cart({ variant = 'page' }: { variant?: 'page' | 'panel' 
                 </div>
                 <div className="flex justify-between text-[13.5px] font-semibold text-[var(--mut2)] mt-2">
                   <span>{t.delivery}</span>
-                  <span className={deliveryCfg?.fee > 0 ? 'text-[var(--ink)] font-bold' : 'text-emerald-600 font-bold'}>{deliveryCfg?.fee > 0 ? `${fmt(deliveryCfg.fee)} UZS` : t.free}</span>
+                  <span className={deliveryCfg?.fee > 0 ? 'text-[var(--ink)] font-bold' : 'text-emerald-600 font-bold'}>{fee > 0 ? `${fmt(fee)} UZS` : t.free}</span>
                 </div>
                 {/* Bepul yetkazib berish progressi (GiftProgress bilan bir uslub) */}
                 <div className="mt-3">
@@ -209,7 +231,7 @@ export default function Cart({ variant = 'page' }: { variant?: 'page' | 'panel' 
               </>
             )}
             <div className="h-px bg-navy-line my-3" />
-            <div className="flex justify-between text-[16px] font-extrabold"><span>{t.total}</span><span>{fmt(sum + (mode === 'delivery' ? (deliveryCfg?.fee || 0) : 0))} UZS</span></div>
+            <div className="flex justify-between text-[16px] font-extrabold"><span>{t.total}</span><span>{fmt(sum + fee)} UZS</span></div>
           </div>
           <div className={panel ? 'px-4 mt-4 flex flex-col gap-2.5' : 'px-4 mt-4 flex flex-col gap-2.5 lg:px-0'}>
             <div className={panel ? '' : 'hidden lg:block'}><BigButton onClick={() => { haptic(); nav('/checkout') }}>{t.checkout} · {fmt(sum)}</BigButton></div>
