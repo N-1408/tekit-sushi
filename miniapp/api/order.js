@@ -236,10 +236,9 @@ export default async (req, res) => {
       o.address = addr;
       const lat = Number(o.lat), lon = Number(o.lon);
       if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
-        const city = await cityOf(lat, lon);
-        if (city && !TASHKENT_RE.test(String(city).trim())) {
-          return res.status(422).json({ ok: false, error: 'outside_coverage' });
-        }
+        // Shahar nomi ishonchsiz: Nominatim Toshkent ko'chalari uchun ko'pincha
+        // mahalla nomini qaytaradi ("Qashqar mahalla") va haqiqiy buyurtmalarni
+        // rad qilardi. Chegara endi bbox + filial radiusi bilan tekshiriladi.
         if (lat < 41.10 || lat > 41.52 || lon < 69.00 || lon > 69.60) {
           return res.status(422).json({ ok: false, error: 'outside_coverage' });
         }
