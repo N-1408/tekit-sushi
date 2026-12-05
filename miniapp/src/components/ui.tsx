@@ -1657,9 +1657,9 @@ function DesktopProduct({ p, onClose }: { p: Product; onClose: () => void }) {
   return createPortal(
     <div className="fixed inset-0 z-[85]">
       <div className={`absolute inset-0 bg-black/55 transition-opacity duration-300 ${enter ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
-      <div className="absolute inset-0 grid place-items-center p-6 pointer-events-none">
+      <div className="tk-prodwrap absolute inset-0 grid place-items-center p-6 pointer-events-none">
         <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={pName(p, m.lang)}
-          className={`pointer-events-auto relative w-[min(420px,94vw)] h-[min(86vh,680px)] flex flex-col outline-none rounded-[26px] bg-[var(--sheet)] shadow-[0_40px_120px_rgba(4,10,40,.55)] overflow-hidden transition-[opacity,transform] duration-300 ${enter ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-[0.96] translate-y-2'}`}>
+          className={`tk-proddlg pointer-events-auto relative w-[min(420px,94vw)] h-[min(86vh,680px)] flex flex-col outline-none rounded-[26px] bg-[var(--sheet)] shadow-[0_40px_120px_rgba(4,10,40,.55)] overflow-hidden transition-[opacity,transform] duration-300 ${enter ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-[0.96] translate-y-2'}`}>
           <button onClick={onClose} aria-label={m.t.closeBtn}
             className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-[var(--panel)] border border-[var(--line2)] grid place-items-center text-[var(--mut2)] hover:text-[var(--ink)] hover:bg-navy-soft active:scale-90 transition-all cursor-pointer">
             <IcX s={16} />

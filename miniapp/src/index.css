@@ -453,3 +453,9 @@ html[data-theme='dark'] .a-bad-text { color: #f87171; }
   .tk-sheet-lg.anim-sheet { animation: sheetInR .32s cubic-bezier(.32,.72,0,1); }
   @keyframes sheetInR { from { transform: translateX(100%) } to { transform: none } }
 }
+
+/* Desktop (lg+): mahsulot oynasi ham o'ng yon panel ko'rinishida */
+@media (min-width: 1024px) {
+  .tk-prodwrap { place-items: stretch end; padding: 0; }
+  .tk-proddlg { width: 460px; max-width: 94vw; height: 100%; border-radius: 26px 0 0 26px; box-shadow: -24px 0 60px -30px rgba(0,0,0,.6); }
+}
