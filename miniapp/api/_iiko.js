@@ -1,6 +1,8 @@
 // iiko Cloud API klienti va nomenklatura sinxronizatsiyasi.
 // Hobby rejada 12 funksiya limiti: alohida funksiya emas, admin.js ichidan chaqiriladi.
 // Maxfiy qiymatlar faqat env'dan o'qiladi, javoblarga chiqarilmaydi.
+import { registerThumbs } from './_thumbs.js';
+
 const BASE = (process.env.IIKO_BASE_URL || 'https://api-ru.iiko.services').replace(/\/+$/, '');
 
 let tokenCache = null;
@@ -483,6 +485,9 @@ export async function syncMenu(pool, { activate = true } = {}) {
       [catIds]
     );
   }
+
+  // Rasmlar: har bir sinxron iiko rasmlarini /api/img orqali xizmatga tayyorlaydi.
+  await registerThumbs(pool);
 
   const summary = {
     source: srcName,
