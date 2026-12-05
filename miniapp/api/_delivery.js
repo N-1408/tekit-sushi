@@ -67,7 +67,8 @@ const BRANCH_PICKUP = {
 async function orderBranchId(orderId) {
   try {
     const q = await getPool().query('SELECT branch FROM orders WHERE id=$1', [String(orderId)]);
-    return String(q.rows[0]?.branch || '').trim().toLowerCase();
+    const bid = String(q.rows[0]?.branch || '').trim().toLowerCase();
+    return bid === 'nukus' ? 'mirobod' : bid; // eski buyurtmalar uchun moslash
   } catch { return ''; }
 }
 

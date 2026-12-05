@@ -602,7 +602,8 @@ async function firstTerminalGroup(orgId) {
 
 export async function createIikoOrder(pool, order) {
   try {
-    const orgId = (order.branch && BRANCH_TO_ORG[order.branch]) || process.env.IIKO_ORGANIZATION_ID || null;
+    const branchKey = order.branch === 'nukus' ? 'mirobod' : order.branch; // eski buyurtmalar uchun moslash
+    const orgId = (branchKey && BRANCH_TO_ORG[branchKey]) || process.env.IIKO_ORGANIZATION_ID || null;
     if (!orgId) return { skipped: true, reason: 'org_not_set' };
 
     const ids = (order.items || []).map((i) => i.id);
