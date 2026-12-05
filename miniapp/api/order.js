@@ -348,10 +348,10 @@ export default async (req, res) => {
     }
     if (!row) return res.status(500).json({ ok: false, error: 'Server xatosi' });
     // Adapterlar: to'lov va yetkazib berish (mock rejimda no-op, shartnoma kelsa ishlaydi)
+    let payInfo = null;
     if (!duplicate) {
       // Onlayn to'lov (Multicard): invoys ochiladi; taksi faqat to'lov tasdiqlanganda chaqiriladi
       const onlinePay = o.payment === 'online' && grandTotal > 0;
-      let payInfo = null;
       if (onlinePay) {
         try {
           payInfo = await createPayment({ id: row.id, total: finalTotal, grand_total: grandTotal, lang: o.lang });
