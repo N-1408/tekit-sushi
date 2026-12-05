@@ -107,6 +107,11 @@ export async function custMe(): Promise<Cust | null> {
 }
 
 /* 9 ta raqam (901234567). {ok, wait, dev_code?} yoki {code} xato bilan throw. */
+/* Web sessiyadan chiqish: mijoz cookie'sini o'chiradi */
+export async function custLogout(): Promise<void> {
+  try { await fetch(`${API_BASE}/api/me?type=logout`, { method: 'POST' }) } catch {}
+}
+
 export async function custOtpRequest(phoneD: string): Promise<{ ok: boolean; wait?: number; dev_code?: string }> {
   const r = await fetch(`${API_BASE}/api/me?type=otp-request`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },

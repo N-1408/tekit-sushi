@@ -27,6 +27,11 @@ const T = {
     adminOk: '🔓 Siz admin sifatida kirdingiz! Pastdagi tugma orqali panelni oching.',
     adminErr: '❌ Parol xato.',
     adminBtn: '🔓 Admin panel',
+    delAsk1: "⚠️ Hisobingizni o'chirishni xohlaysizmi? Bu amalni qaytarib bo'lmaydi.",
+    delAsk2: "⚠️ 1/2 — telefon raqamingiz va shaxsiy ma'lumotlaringiz bazadan butunlay o'chiriladi.",
+    delAsk3: "⚠️ Oxirgi ogohlantirish: bundan keyin hisobingizni tiklab bo'lmaydi. Rosdan o'chirasizmi?",
+    delBtn: "🗑 Ha, o'chirish",
+    delGone: "✅ Hisobingiz o'chirildi. Qayta boshlash uchun /start yuboring.",
   },
   ru: {
     hello: (n) => `👋 Здравствуйте, <b>${n}</b>!\n\nДобро пожаловать в <b>Tekit Sushi</b>!\n\nСначала выберите язык 👇`,
@@ -50,6 +55,11 @@ const T = {
     adminOk: '🔓 Вы вошли как администратор! Откройте панель кнопкой ниже.',
     adminErr: '❌ Неверный пароль.',
     adminBtn: '🔓 Админ панель',
+    delAsk1: '⚠️ Удалить ваш аккаунт? Это действие необратимо.',
+    delAsk2: '⚠️ 1/2 — ваш номер телефона и личные данные будут полностью удалены из базы.',
+    delAsk3: '⚠️ Последнее предупреждение: после этого восстановить аккаунт будет нельзя. Удаляем?',
+    delBtn: '🗑 Да, удалить',
+    delGone: '✅ Ваш аккаунт удалён. Чтобы начать заново, отправьте /start.',
   },
   en: {
     hello: (n) => `👋 Hello, <b>${n}</b>!\n\nWelcome to <b>Tekit Sushi</b>!\n\nFirst, pick your language 👇`,
@@ -73,6 +83,11 @@ const T = {
     adminOk: '🔓 You are in as admin! Open the panel with the button below.',
     adminErr: '❌ Wrong password.',
     adminBtn: '🔓 Admin panel',
+    delAsk1: '⚠️ Delete your account? This cannot be undone.',
+    delAsk2: '⚠️ 1/2 — your phone number and personal data will be fully removed from the database.',
+    delAsk3: '⚠️ Final warning: after this the account cannot be restored. Delete it?',
+    delBtn: '🗑 Yes, delete',
+    delGone: '✅ Your account has been deleted. Send /start to start over.',
   },
 };
 const t = (u) => T[u?.lang] || T.uz;
@@ -157,6 +172,14 @@ async function handleUpdate(u) {
       if (r?.result?.message_id) del(chat.id, r.result.message_id, 15000);
       return;
     }
+    /* /delete — yashirin buyruq (hech qanday ro'yxatda ko'rinmaydi).
+       Hisobni o'chirish: ketma-ket 3 marta inline tugma bilan tasdiqlanadi,
+       3-bosishda bazadan o'chiriladi (buyurtmalar tarixi bizda qoladi). */
+    if (m.text && m.text.split(/\s+/)[0] === '/delete') {
+      const tr = t(await getUser(from.id));
+      return api('sendMessage', { chat_id: chat.id, text: tr.delAsk1,
+        reply_markup: { inline_keyboard: [[{ text: tr.delBtn, callback_data: 'delacc:1' }]] } });
+    }
     if (m.text) {
       const skips = Object.values(T).map((l) => l.skip);
       if (skips.includes(m.text)) {
@@ -209,6 +232,40 @@ async function handleUpdate(u) {
       try { await api('editMessageReplyMarkup', { chat_id: chat.id, message_id: cq.message.message_id }); } catch {}
       const tr = T[lang];
       return api('sendMessage', { chat_id: chat.id, text: tr.askContact(from.first_name ?? 'Siz'), parse_mode: 'HTML', reply_markup: contactKeyboard(tr) });
+    }
+    if (/^delacc:[123]$/.test(data)) {
+      const n = Number(data.slice(7));
+      const tr = t(await getUser(from.id));
+      if (n === 1 || n === 2) {
+        const txt = n === 1 ? tr.delAsk2 : tr.delAsk3;
+        const cb = n === 1 ? 'delacc:2' : 'delacc:3';
+        try { await api('editMessageText', { chat_id: chat.id, message_id: cq.message?.message_id, text: txt, reply_markup: { inline_keyboard: [[{ text: tr.delBtn, callback_data: cb }]] } }); } catch {}
+        return;
+      }
+      /* 3-bosish: hisobni bazadan o'chirish */
+      const p = getPool();
+      if (p) {
+        try {
+          const bu = await getUser(from.id);
+          const ph = bu?.phone ? String(bu.phone).replace(/\D/g, '').slice(-9) : null;
+          const cr = await p.query('SELECT id FROM customers WHERE tg_id = $1', [from.id]);
+          const ids = cr.rows.map((r) => r.id);
+          if (ph) {
+            const cr2 = await p.query('SELECT id FROM customers WHERE phone = $1', ['998' + ph]);
+            for (const r of cr2.rows) if (!ids.includes(r.id)) ids.push(r.id);
+          }
+          for (const id of ids) await p.query('UPDATE orders SET customer_id = NULL WHERE customer_id = $1', [id]);
+          if (ph) {
+            await p.query('DELETE FROM otp_codes WHERE phone = $1', ['998' + ph]);
+            await p.query('DELETE FROM customers WHERE tg_id = $1 OR phone = $2', [from.id, '998' + ph]);
+          } else {
+            await p.query('DELETE FROM customers WHERE tg_id = $1', [from.id]);
+          }
+          await p.query('DELETE FROM bot_users WHERE tg_id = $1', [from.id]);
+        } catch (e) { console.error('delete-account', e?.message); }
+      }
+      try { await api('editMessageText', { chat_id: chat.id, message_id: cq.message?.message_id, text: tr.delGone }); } catch {}
+      return;
     }
     if (data === 'skip') {
       const tr = t(await getUser(from.id));

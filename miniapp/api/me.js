@@ -29,15 +29,19 @@ async function handleCustomer(req, res, type) {
     const c = readCust(req);
     if (!c) return res.status(200).json({ ok: true, customer: null });
     const p = getPool();
-    let name = null;
     if (p) {
       try {
         const r = await p.query('SELECT name FROM customers WHERE phone = $1', [c.phone]);
-        name = r.rows[0]?.name || null;
+        if (!r.rows[0]) {
+          /* Hisob o'chirilgan (masalan, botda /delete): sessiyani tugatamiz */
+          res.setHeader('Set-Cookie', custClearHeader());
+          return res.status(200).json({ ok: true, customer: null });
+        }
         await p.query('UPDATE customers SET last_seen_at = now() WHERE phone = $1', [c.phone]);
+        return res.status(200).json({ ok: true, customer: { phone: c.phone, name: r.rows[0].name || null } });
       } catch (e) { console.error('cust me', e?.message); }
     }
-    return res.status(200).json({ ok: true, customer: { phone: c.phone, name } });
+    return res.status(200).json({ ok: true, customer: { phone: c.phone, name: null } });
   }
 
   if (type === 'logout') {

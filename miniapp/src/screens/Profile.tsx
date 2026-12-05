@@ -2,6 +2,7 @@ import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore, type Branch } from '../lib/store'
 import LoginModal from '../components/LoginModal'
+import { custLogout } from '../lib/api'
 import { TGA, haptic } from '../lib/tg'
 import { MapLinksModal } from '../components/Fulfillment'
 import { TopBar, IcPin, Sheet, IcClock, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ModeSwitcher, ThemeToggle, LangPicker, BrandLogo } from '../components/ui'
@@ -146,6 +147,16 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
             </React.Fragment>
           ))}
         </div>
+
+        {cust && !inTg && (
+          <button
+            onClick={async () => { await custLogout(); setCust(null); haptic('light') }}
+            className="mt-3 w-full bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 py-3.5 flex items-center gap-3.5 active:bg-navy-soft transition-colors"
+          >
+            <span className="text-[var(--mut2)]"><IcLock s={21} /></span>
+            <span className="text-[14.5px] font-bold flex-1 text-left text-red-600">{t.logout}</span>
+          </button>
+        )}
 
         {role === 'admin' && (
           <button onClick={() => nav('/admin')}
