@@ -115,10 +115,6 @@ function langKeyboard() {
     .text("🇷🇺 Русский", "lang:ru").row()
     .text("🇬🇧 English", "lang:en");
 }
-function contactKeyboard(u) {
-  return new Keyboard().requestContact(u.contactBtn).row().text(u.skip).resized().oneTime();
-}
-
 bot.command("start", async (ctx) => {
   const from = ctx.from;
   const dbUser = await getUser(from.id).catch(() => null);
@@ -127,10 +123,6 @@ bot.command("start", async (ctx) => {
 
   if (!dbUser || !dbUser.lang) {
     await ctx.reply(u.hello(from.first_name ?? "Siz"), { parse_mode: "HTML", reply_markup: langKeyboard() });
-    return;
-  }
-  if (dbUser.lang && !dbUser.phone) {
-    await ctx.reply(u.askContact(from.first_name ?? "Siz"), { parse_mode: "HTML", reply_markup: contactKeyboard(u) });
     return;
   }
   await ctx.reply(u.welcome(from.first_name ?? "Siz"), {
@@ -146,38 +138,9 @@ bot.callbackQuery(/^lang:(uz|ru|en)$/, async (ctx) => {
   await upsertUser(from.id, from.first_name, from.username, { lang }).catch(() => {});
   await ctx.answerCallbackQuery();
   try { await ctx.editMessageReplyMarkup({ reply_markup: undefined }); } catch (e) {}
-  await ctx.reply(u.askContact(from.first_name ?? "Siz"), { parse_mode: "HTML", reply_markup: contactKeyboard(u) });
-});
-
-bot.callbackQuery("skip", async (ctx) => {
-  const u = t(await getUser(ctx.from.id).catch(() => null)) || T.uz;
-  await ctx.answerCallbackQuery();
-  await ctx.reply(u.welcome(ctx.from.first_name ?? "Siz"), {
+  await ctx.reply(u.welcome(from.first_name ?? "Siz"), {
     parse_mode: "HTML",
     reply_markup: new InlineKeyboard().webApp(u.menuBtn, WEBAPP_URL),
-  });
-});
-
-bot.on("message:text", async (ctx) => {
-  const skips = Object.values(T).map((l) => l.skip);
-  if (!skips.includes(ctx.message.text)) return;
-  const u = t(await getUser(ctx.from.id).catch(() => null)) || T.uz;
-  await ctx.reply(u.welcome(ctx.from.first_name ?? "Siz"), {
-    parse_mode: "HTML",
-    reply_markup: new InlineKeyboard().webApp(u.menuBtn, WEBAPP_URL),
-  });
-});
-
-bot.on("message:contact", async (ctx) => {
-  const c = ctx.message.contact;
-  if (!c.phone_number || (c.user_id && c.user_id !== ctx.from.id)) return;
-  await upsertUser(c.user_id ?? ctx.from.id, ctx.from.first_name, ctx.from.username, { phone: c.phone_number }).catch(() => {});
-  const u = t({ lang: ctx.from.language_code === "ru" ? "ru" : "uz" });
-  const dbUser = await getUser(ctx.from.id).catch(() => null);
-  const uu = t(dbUser) || u;
-  await ctx.reply(uu.gotContact(ctx.from.first_name ?? "Siz", c.phone_number), {
-    parse_mode: "HTML",
-    reply_markup: new InlineKeyboard().webApp(uu.menuBtn, WEBAPP_URL),
   });
 });
 
