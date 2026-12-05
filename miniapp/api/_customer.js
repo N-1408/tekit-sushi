@@ -1,7 +1,8 @@
 // Mijoz sessiyasi va telefon normalizatsiyasi (Eskiz OTP oqimi uchun).
 // Sessiya: imzolangan cookie (HMAC-SHA256), admin sessiyasidan alohida
-// cookie va maxfiy kalit bilan (tk-cust). Uzoq muddat: telefon bir marta
-// tekshiriladi, keyin qaytib kelganda so'ralmaydi.
+// cookie va maxfiy kalit bilan (tk-cust). Sessiya cookie (Max-Age yo'q):
+// brauzer yopilganda sessiya tugaydi va har yangi sessiyada telefon +
+// SMS OTP qayta so'raladi.
 import crypto from 'crypto';
 import { getPool } from './_db.js';
 
@@ -13,7 +14,7 @@ const SECRET =
   '';
 
 export const CUST_COOKIE = 'tk-cust';
-const MAX_AGE = 180 * 24 * 3600; // 180 kun: "telefon faqat bir marta tekshiriladi"
+const MAX_AGE = 180 * 24 * 3600; // token ichki muddati (zaxira); cookiening o'zi sessiya cookie
 
 /* +998 90 123 45 67 / 998901234567 / 901234567 -> 998901234567.
    Noto'g'ri bo'lsa null. */
@@ -52,10 +53,12 @@ export function readCust(req) {
 }
 
 function cookieHeader(token, maxAge, secure) {
-  const base = `${CUST_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
+  const base = `${CUST_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax${maxAge === undefined ? '' : `; Max-Age=${maxAge}`}`;
   return secure ? `${base}; Secure` : base;
 }
-export function custCookieHeader(token, secure = true) { return cookieHeader(token, MAX_AGE, secure); }
+/* Sessiya cookie: Max-Age yo'q — brauzer yopilganda sessiya tugaydi,
+   yangi sessiyada telefon + OTP qayta so'raladi. */
+export function custCookieHeader(token, secure = true) { return cookieHeader(token, undefined, secure); }
 export function custClearHeader(secure = true) { return cookieHeader('', 0, secure); }
 
 /* Kodni tekshirish uchun bir xil hash: sha256(kod:telefon:kalit) */

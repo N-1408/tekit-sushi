@@ -4,7 +4,7 @@
 // POST /api/me?type=otp-request → kod yuborish {phone}
 // POST /api/me?type=otp-verify  → kodni tekshirish {phone, code, name?}
 // POST /api/me?type=logout      → mijoz cookie'sini o'chirish
-// Mijoz autentifikatsiyasi: telefon + SMS OTP; cookie 180 kun.
+// Mijoz autentifikatsiyasi: telefon + SMS OTP; sessiya cookie (brauzer yopilganda tugaydi, yangi sessiyada OTP qayta so'raladi).
 // SMS_PROVIDER=mock rejimida kod javobda qaytadi (dev_code) — test uchun.
 import { getPool } from './_db.js';
 import { tgUserFrom, cors, rateLimit, failGuard, recordFail } from './_verify.js';
