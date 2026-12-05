@@ -45,6 +45,7 @@ function ensureSchema() {
        ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_external_id text;
        ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_url text;
        ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_data jsonb;
+       ALTER TABLE orders ADD COLUMN IF NOT EXISTS addr_details jsonb;
        ALTER TABLE orders ADD COLUMN IF NOT EXISTS iiko_order_id text;
        CREATE UNIQUE INDEX IF NOT EXISTS orders_client_ref_uidx ON orders (client_ref);`
     ).then(() => true).catch(e => { console.error('ensureSchema', e); return false; });
@@ -92,6 +93,34 @@ export default async (req, res) => {
     if (o.delivery_type !== 'delivery' && o.delivery_type !== 'pickup') {
       o.delivery_type = (o.mode === 'pickup') ? 'pickup' : 'delivery';
     }
+    /* Manzil tafsilotlari (faqat yetkazib berishda so'raladi): bino, korpus,
+       podyezd, qavat, kvartira, domofon, darvoza, haydovchi izohi, eshikda qoldirish.
+       Taksi (Millennium/Noor) comment va iiko deliveryPoint'ga uzatiladi. */
+    let addrDetails = null, addrNote = null;
+    if (o.delivery_type === 'delivery' && o.addr_details && typeof o.addr_details === 'object') {
+      const d = o.addr_details;
+      const s = (v, n) => String(v || '').trim().slice(0, n) || null;
+      addrDetails = {
+        building: s(d.building, 40), housing: s(d.housing, 40), entrance: s(d.entrance, 40),
+        floor: s(d.floor, 40), apartment: s(d.apartment, 40), passcode: s(d.passcode, 40),
+        gate_passcode: s(d.gate_passcode, 40), note_driver: s(d.note_driver, 300),
+        leave_on_door: !!d.leave_on_door,
+      };
+      const parts = [
+        addrDetails.building && `Bino: ${addrDetails.building}`,
+        addrDetails.housing && `Korpus: ${addrDetails.housing}`,
+        addrDetails.entrance && `Podyezd: ${addrDetails.entrance}`,
+        addrDetails.floor && `Qavat: ${addrDetails.floor}`,
+        addrDetails.apartment && `Kv: ${addrDetails.apartment}`,
+        addrDetails.passcode && `Domofon: ${addrDetails.passcode}`,
+        addrDetails.gate_passcode && `Darvoza: ${addrDetails.gate_passcode}`,
+        addrDetails.leave_on_door && 'Eshik oldida qoldirish',
+        addrDetails.note_driver,
+      ].filter(Boolean);
+      addrNote = parts.join('; ') || null;
+    }
+    const saveAddr = !!(o.save_address && o.delivery_type === 'delivery' && o.address);
+    const addrIdRaw = Number(String(o.address_id || '').replace(/\D/g, '')) || null;
     if (!Array.isArray(o.items) || o.items.length === 0 || o.items.length > 60) {
       return res.status(400).json({ ok: false, error: 'Buyurtma tarkibi noto\u02bbg\u02bbri' });
     }
@@ -311,8 +340,8 @@ export default async (req, res) => {
       return { id: i.id, title: String(src.title || i.id).slice(0, 120), q: i.q, price: Number(src.price) || 0, mods, mods_price: mods ? mods.reduce((a, m) => a + m.price * m.q, 0) : 0 };
     });
     const result = await pool.query(
-      `INSERT INTO orders (tg_user_id, name, phone, address, branch, delivery_type, payment, items, total, note, delivery_time, promo_code, discount, change_amount, payment_status, delivery_provider, delivery_fee, grand_total, client_ref, lat, lon, customer_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+      `INSERT INTO orders (tg_user_id, name, phone, address, branch, delivery_type, payment, items, total, note, delivery_time, promo_code, discount, change_amount, payment_status, delivery_provider, delivery_fee, grand_total, client_ref, lat, lon, customer_id, addr_details)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
        ON CONFLICT (client_ref) DO NOTHING
        RETURNING id, created_at`,
       [
@@ -338,6 +367,7 @@ export default async (req, res) => {
         o.lat != null ? o.lat : null,
         o.lon != null ? o.lon : null,
         custId,
+        addrDetails ? JSON.stringify(addrDetails) : null,
       ]
     );
     let row = result.rows[0];
@@ -349,6 +379,29 @@ export default async (req, res) => {
       duplicate = true;
     }
     if (!row) return res.status(500).json({ ok: false, error: 'Server xatosi' });
+    // Mijoz manzilini saqlash: checkoutda tanlangan/qo'shilgan manzil bazaga yoziladi
+    if (!duplicate && saveAddr && custId && addrDetails) {
+      try {
+        const cu = await pool.query('SELECT id FROM customers WHERE phone = $1', [custId]);
+        const realCustId = cu.rows[0]?.id;
+        if (realCustId) {
+          const ex = addrIdRaw
+            ? await pool.query('SELECT id FROM customer_addresses WHERE id = $1 AND customer_id = $2', [addrIdRaw, realCustId])
+            : await pool.query(`SELECT id FROM customer_addresses WHERE customer_id = $1 AND lower(addr) = lower($2) AND COALESCE(apartment, '') = COALESCE($3, '') LIMIT 1`, [realCustId, o.address, addrDetails.apartment]);
+          const exId = ex.rows[0]?.id;
+          const vals = [o.address, o.lat != null ? o.lat : null, o.lon != null ? o.lon : null,
+            addrDetails.building, addrDetails.housing, addrDetails.entrance, addrDetails.floor,
+            addrDetails.apartment, addrDetails.passcode, addrDetails.gate_passcode,
+            addrDetails.note_driver, addrDetails.leave_on_door];
+          if (exId) {
+            await pool.query(`UPDATE customer_addresses SET addr=$2, lat=$3, lon=$4, building=$5, housing=$6, entrance=$7, floor=$8, apartment=$9, passcode=$10, gate_passcode=$11, note_driver=$12, leave_on_door=$13 WHERE id=$1`, [exId, ...vals]);
+          } else {
+            await pool.query(`INSERT INTO customer_addresses (customer_id, addr, lat, lon, building, housing, entrance, floor, apartment, passcode, gate_passcode, note_driver, leave_on_door)
+              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, [realCustId, ...vals]);
+          }
+        }
+      } catch (se) { console.error('save addr', se?.message); }
+    }
     // Adapterlar: to'lov va yetkazib berish (mock rejimda no-op, shartnoma kelsa ishlaydi)
     let payInfo = null;
     if (!duplicate) {
@@ -366,7 +419,7 @@ export default async (req, res) => {
       // Adapter: yetkazib berish (onlayn to'lovda to'lovdan keyin, webhook ichida)
       if (!onlinePay) {
         try {
-          const delivery = await createDelivery({ id: row.id, address: o.address, phone, name, note: o.note, total: finalTotal });
+          const delivery = await createDelivery({ id: row.id, address: o.address, phone, name, note: o.note, total: finalTotal, addr_note: addrNote });
           if (delivery.provider !== 'own' && delivery.external_id) {
             await pool.query('UPDATE orders SET delivery_external_id=$1, delivery_status=$2 WHERE id=$3', [String(delivery.external_id), delivery.status, row.id]);
           }
@@ -378,7 +431,7 @@ export default async (req, res) => {
           id: row.id, address: o.address || null, branch: o.branch || null,
           phone, name, note: o.note || null, items: storedItems,
           total: finalTotal, grand_total: grandTotal, delivery_type: o.delivery_type,
-          promo_code: promoCode, discount,
+          promo_code: promoCode, discount, addr_note: addrNote, addr_details: addrDetails,
         });
         if (iiko && iiko.iikoId) {
           await pool.query('UPDATE orders SET iiko_order_id=$1, iiko_error=NULL WHERE id=$2', [String(iiko.iikoId), row.id]);

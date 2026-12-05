@@ -138,6 +138,64 @@ async function handleCustomer(req, res, type) {
   return res.status(400).json({ ok: false, error: 'type' });
 }
 
+/* Mijozning saqlangan manzillari: checkout'da tanlanadi/qo'shiladi. Chegarasi 12 ta. */
+const ADDR_FIELDS = ['building', 'housing', 'entrance', 'floor', 'apartment', 'passcode', 'gate_passcode'];
+const ADDR_SELECT = 'SELECT id, addr, lat, lon, building, housing, entrance, floor, apartment, passcode, gate_passcode, note_driver, leave_on_door FROM customer_addresses';
+async function handleAddresses(req, res) {
+  if (!custEnabled()) return res.status(503).json({ ok: false, error: 'session_secret_missing' });
+  if (!(await ensureCustomerTables())) return res.status(503).json({ ok: false, error: 'db_unavailable' });
+  const c = readCust(req);
+  if (!c) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const p = getPool();
+  try {
+    const cr = await p.query('SELECT id FROM customers WHERE phone = $1', [c.phone]);
+    const custId = cr.rows[0]?.id;
+    if (!custId) return res.status(401).json({ ok: false, error: 'unauthorized' });
+    if (req.method === 'GET') {
+      const r = await p.query(`${ADDR_SELECT} WHERE customer_id = $1 ORDER BY created_at DESC, id DESC LIMIT 12`, [custId]);
+      return res.status(200).json({ ok: true, addresses: r.rows });
+    }
+    if (req.method === 'DELETE') {
+      const id = Number(String(req.query.id || '').replace(/\D/g, ''));
+      if (!id) return res.status(400).json({ ok: false, error: 'bad_id' });
+      await p.query('DELETE FROM customer_addresses WHERE id = $1 AND customer_id = $2', [id, custId]);
+      return res.status(200).json({ ok: true });
+    }
+    if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'method' });
+    const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    const addr = String(b.addr || '').trim().slice(0, 300);
+    if (addr.length < 6) return res.status(400).json({ ok: false, error: 'bad_addr' });
+    const vals = {};
+    for (const f of ADDR_FIELDS) vals[f] = String(b[f] || '').trim().slice(0, 60) || null;
+    vals.note_driver = String(b.note_driver || '').trim().slice(0, 300) || null;
+    vals.leave_on_door = !!b.leave_on_door;
+    const lat = Number.isFinite(Number(b.lat)) ? Number(b.lat) : null;
+    const lon = Number.isFinite(Number(b.lon)) ? Number(b.lon) : null;
+    /* 12 tadan oshsa eng eskisi o'chiriladi; bir xil manzil+kvartira yangilanadi */
+    const cnt = await p.query('SELECT count(*)::int AS n FROM customer_addresses WHERE customer_id = $1', [custId]);
+    if (Number(cnt.rows[0]?.n) >= 12) {
+      await p.query(`DELETE FROM customer_addresses WHERE id = (SELECT id FROM customer_addresses WHERE customer_id = $1 ORDER BY created_at ASC, id ASC LIMIT 1)`, [custId]);
+    }
+    const dup = await p.query(`SELECT id FROM customer_addresses WHERE customer_id = $1 AND lower(addr) = lower($2) AND COALESCE(apartment, '') = COALESCE($3, '') LIMIT 1`, [custId, addr, vals.apartment]);
+    let id;
+    if (dup.rows[0]) {
+      await p.query(`UPDATE customer_addresses SET addr=$2, lat=$3, lon=$4, building=$5, housing=$6, entrance=$7, floor=$8, apartment=$9, passcode=$10, gate_passcode=$11, note_driver=$12, leave_on_door=$13 WHERE id=$1`,
+        [dup.rows[0].id, addr, lat, lon, vals.building, vals.housing, vals.entrance, vals.floor, vals.apartment, vals.passcode, vals.gate_passcode, vals.note_driver, vals.leave_on_door]);
+      id = dup.rows[0].id;
+    } else {
+      const ins = await p.query(`INSERT INTO customer_addresses (customer_id, addr, lat, lon, building, housing, entrance, floor, apartment, passcode, gate_passcode, note_driver, leave_on_door)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+        [custId, addr, lat, lon, vals.building, vals.housing, vals.entrance, vals.floor, vals.apartment, vals.passcode, vals.gate_passcode, vals.note_driver, vals.leave_on_door]);
+      id = ins.rows[0]?.id;
+    }
+    const r = await p.query(`${ADDR_SELECT} WHERE customer_id = $1 ORDER BY created_at DESC, id DESC LIMIT 12`, [custId]);
+    return res.status(200).json({ ok: true, id, addresses: r.rows });
+  } catch (e) {
+    console.error('cust addresses', e?.message);
+    return res.status(500).json({ ok: false, error: 'server' });
+  }
+}
+
 export default async (req, res) => {
   cors(res, 'GET, POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -145,6 +203,7 @@ export default async (req, res) => {
   if (t === 'otp-request' || t === 'otp-verify' || t === 'customer' || t === 'logout') {
     return handleCustomer(req, res, t);
   }
+  if (t === 'addresses') return handleAddresses(req, res);
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false });
   const u = tgUserFrom(req);
   if (!u) return res.status(401).json({ ok: false });

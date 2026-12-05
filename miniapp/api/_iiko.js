@@ -643,7 +643,7 @@ export async function createIikoOrder(pool, order) {
         if (typeId) discounts = [{ discountTypeId: typeId, sum: discountSum, type: 'RMS' }];
       } catch (de) { console.error('iiko discount type', de && de.message); }
     }
-    const commentParts = [order.note, order.name ? `Ism: ${order.name}` : null,
+    const commentParts = [order.addr_note, order.note, order.name ? `Ism: ${order.name}` : null,
       order.promo_code ? `Promokod: ${order.promo_code}` : null].filter(Boolean);
     const orderBody = {
       items: iikoItems,
@@ -655,7 +655,13 @@ export async function createIikoOrder(pool, order) {
     };
     if (discounts) orderBody.discounts = discounts;
     if (!isPickup && order.address) {
-      orderBody.deliveryPoint = { address: { street: { name: String(order.address) }, house: '' } };
+      const dp = order.addr_details || {};
+      const addr = { street: { name: String(order.address) }, house: String(dp.building || '') };
+      if (dp.housing) addr.housing = String(dp.housing);
+      if (dp.entrance) addr.entrance = String(dp.entrance);
+      if (dp.floor) addr.floor = String(dp.floor);
+      if (dp.apartment) addr.flat = String(dp.apartment);
+      orderBody.deliveryPoint = { address: addr };
     }
     if (order.when && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(String(order.when))) {
       try { orderBody.deliveryDate = new Date(String(order.when).replace(' ', 'T') + ':00+05:00').toISOString(); } catch (te) {}

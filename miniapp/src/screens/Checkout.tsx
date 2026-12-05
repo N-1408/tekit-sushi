@@ -1,7 +1,7 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore, pName } from '../lib/store'
-import { API_BASE } from '../lib/api'
+import { API_BASE, custAddresses, custAddressDel, type CustAddr } from '../lib/api'
 import { fmt } from '../lib/money'
 import { haptic } from '../lib/tg'
 import { TopBar, BigButton, IcTruck, IcCheck, IcPin, IcStore, IcChevR, IcCash, IcCard } from '../components/ui'
@@ -50,6 +50,16 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
   const sugT = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const [locBusy, setLocBusy] = React.useState(false)
   const [locMsg, setLocMsg] = React.useState('')
+  /* Saqlangan manzillar va manzil tafsilotlari (faqat yetkazib berishda so'raladi) */
+  const [ad, setAd] = React.useState({ building: '', housing: '', entrance: '', floor: '', apartment: '', passcode: '', gate_passcode: '', note_driver: '', leave_on_door: false })
+  const [savedAddrs, setSavedAddrs] = React.useState<CustAddr[]>([])
+  const [addrId, setAddrId] = React.useState<number | null>(null)
+  React.useEffect(() => {
+    if (!cust) { setSavedAddrs([]); return }
+    let alive = true
+    custAddresses().then((l) => { if (alive) setSavedAddrs(l || []) }).catch(() => {})
+    return () => { alive = false }
+  }, [cust])
   const discount = promoPct > 0 ? Math.round(sum * promoPct / 100) : 0
   const threshold = deliveryCfg?.threshold || 200000
   // 200 000 so'mdan past buyurtma: narx Millennium/Noor API'dan avtomatik olinadi
@@ -104,6 +114,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
   function pickSug(s: { label: string; lat: number; lon: number }) {
     setAddr(s.label)
     setSugs([])
+    setAddrId(null)
     haptic('light')
     saveUser({ name: user?.name || '', phone: user?.phone || '', addr: s.label, lat: s.lat, lon: s.lon })
   }
@@ -111,6 +122,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
   function onMapPick(a: string, lat: number | null, lon: number | null) {
     setAddr(a)
     setSugs([])
+    setAddrId(null)
     haptic('medium')
     saveUser({ name: user?.name || '', phone: user?.phone || '', addr: a, lat: lat ?? undefined, lon: lon ?? undefined })
     /* manzil tasdiqlandi — delivery rejimi endi haqiqiy tanlov */
@@ -172,6 +184,9 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
           pay, payment: pay, note,
           change_amount: pay === 'cash' && changeAmt.replace(/\D/g, '') ? Number(changeAmt.replace(/\D/g, '')) : null,
           promo: promoPct > 0 ? promoCode : '',
+          address_id: mode === 'delivery' ? addrId : null,
+          addr_details: mode === 'delivery' ? ad : null,
+          save_address: mode === 'delivery' && !!cust,
           total: sum, lang, tg_user_id: (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.id ?? null,
           client_ref: idemRef.current,
           items,
@@ -197,6 +212,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
         idemRef.current = ''
         setTimeout(refreshOrders, 2500)
         saveUser({ name: name.trim() || user?.name || '', phone: okPh(phoneD) ? '+998' + phone9(phoneD) : (user?.phone || ''), addr: mode === 'delivery' && addr.trim() ? addr.trim() : (user?.addr ?? '') })
+        if (cust && mode === 'delivery') custAddresses().then(setSavedAddrs).catch(() => {})
       }
     } catch { setErr(t.orderFail) }
     setBusy(false)
@@ -278,6 +294,40 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
                   <IcPin s={15} />
                   {t.mapBtn}
                 </button>
+                {cust && savedAddrs.length > 0 && (
+                  <div className="mt-2">
+                    <div className="text-[11.5px] font-bold text-[var(--mut2)] mb-1">{t.dSaved}</div>
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {savedAddrs.map((sa) => (
+                        <span key={sa.id}
+                          onClick={() => {
+                            setAddrId(sa.id); setAddr(sa.addr); setSugs([]); haptic('light')
+                            if (sa.lat != null) saveUser({ addr: sa.addr, lat: sa.lat ?? undefined, lon: sa.lon ?? undefined })
+                            if (sa.building || sa.housing || sa.entrance || sa.floor || sa.apartment || sa.passcode || sa.gate_passcode || sa.note_driver || sa.leave_on_door) setAd({ building: sa.building || '', housing: sa.housing || '', entrance: sa.entrance || '', floor: sa.floor || '', apartment: sa.apartment || '', passcode: sa.passcode || '', gate_passcode: sa.gate_passcode || '', note_driver: sa.note_driver || '', leave_on_door: !!sa.leave_on_door })
+                          }}
+                          className={`press shrink-0 inline-flex items-center gap-1.5 pl-3 pr-1.5 py-2 rounded-full border text-[12.5px] font-bold cursor-pointer transition-all ${addrId === sa.id ? 'bg-navy text-white border-navy' : 'bg-[var(--panel)] border-navy-line text-[var(--ink)]'}`}>
+                          <span className="max-w-[190px] truncate">{sa.apartment ? `${sa.addr} · ${sa.apartment}` : sa.addr}</span>
+                          <span onClick={(e) => { e.stopPropagation(); custAddressDel(sa.id).then(() => custAddresses()).then(setSavedAddrs).catch(() => {}); haptic('light') }}
+                            className="w-5 h-5 rounded-full grid place-items-center bg-black/5 text-[13px] leading-none">×</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="grid grid-cols-2 gap-2 mt-2">
+                  <input className={input} value={ad.building} onChange={(e) => setAd({ ...ad, building: e.target.value })} placeholder={t.dHouse} />
+                  <input className={input} value={ad.housing} onChange={(e) => setAd({ ...ad, housing: e.target.value })} placeholder={t.dHousing} />
+                  <input className={input} value={ad.entrance} onChange={(e) => setAd({ ...ad, entrance: e.target.value })} placeholder={t.dEntrance} />
+                  <input className={input} value={ad.floor} onChange={(e) => setAd({ ...ad, floor: e.target.value })} placeholder={t.dFloor} />
+                  <input className={input} value={ad.apartment} onChange={(e) => setAd({ ...ad, apartment: e.target.value })} placeholder={t.dApartment} />
+                  <input className={input} value={ad.passcode} onChange={(e) => setAd({ ...ad, passcode: e.target.value })} placeholder={t.dPasscode} />
+                  <input className={input + ' col-span-2'} value={ad.gate_passcode} onChange={(e) => setAd({ ...ad, gate_passcode: e.target.value })} placeholder={t.dGate} />
+                  <input className={input + ' col-span-2'} value={ad.note_driver} onChange={(e) => setAd({ ...ad, note_driver: e.target.value })} placeholder={t.dNoteDriver} />
+                  <button type="button" onClick={() => { setAd((x) => ({ ...x, leave_on_door: !x.leave_on_door })); haptic('light') }}
+                    className={`press col-span-2 py-2.5 rounded-xl text-[13.5px] font-bold border transition-all ${ad.leave_on_door ? 'bg-navy text-white border-navy' : 'bg-[var(--panel)] text-[var(--ink)] border-navy-line'}`}>
+                    {t.dLeaveDoor}
+                  </button>
+                </div>
                 {locMsg && <div className={`text-[11.5px] font-bold mt-1.5 ${locMsg === t.obLocOk ? 'text-emerald-600' : 'text-amber-600'}`}>{locMsg}</div>}
               </Line>
             )}

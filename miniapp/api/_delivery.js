@@ -95,7 +95,7 @@ export async function createDelivery(order) {
         client_name: order.name || '',
         source: BRANCH_PICKUP[bid] || BRANCH_PICKUP.sampi,  // kuryer olib ketadigan joy (restoran)
         dest: order.address || '',                          // mijoz manzili
-        comment: [order.note, order.status_note].filter(Boolean).join('; ').slice(0, 500),
+        comment: [order.note, order.addr_note, order.status_note].filter(Boolean).join('; ').slice(0, 500),
       };
       const r = await tmCall('create_order', payload);
       if (r.unconfigured) return { provider, status: 'unconfigured' };
@@ -111,7 +111,7 @@ export async function createDelivery(order) {
         address: order.address || '',
         phone: order.phone || '',
         name: order.name || '',
-        note: order.note || '',
+        note: [order.note, order.addr_note].filter(Boolean).join('; ') || '',
         comment: order.status_note || '',
         amount: order.total,
         callback_url: `${APP_ORIGIN}/api/webhook/delivery`,

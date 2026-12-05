@@ -88,7 +88,14 @@ export function ensureCustomerTables() {
          phone TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL,
          attempts INT DEFAULT 0, requested_at TIMESTAMPTZ NOT NULL DEFAULT now());
        ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id BIGINT;
-       ALTER TABLE bot_users ADD COLUMN IF NOT EXISTS phone_verified_at TIMESTAMPTZ;`
+       ALTER TABLE bot_users ADD COLUMN IF NOT EXISTS phone_verified_at TIMESTAMPTZ;
+       CREATE TABLE IF NOT EXISTS customer_addresses (
+         id BIGSERIAL PRIMARY KEY, customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+         addr TEXT NOT NULL, lat DOUBLE PRECISION, lon DOUBLE PRECISION,
+         building TEXT, housing TEXT, entrance TEXT, floor TEXT, apartment TEXT,
+         passcode TEXT, gate_passcode TEXT, note_driver TEXT, leave_on_door BOOLEAN DEFAULT FALSE,
+         created_at TIMESTAMPTZ DEFAULT now());
+       CREATE INDEX IF NOT EXISTS customer_addresses_cust_idx ON customer_addresses (customer_id);`
     ).then(() => true).catch(e => {
       console.error('customer ensure', e?.message);
       ensured = undefined;

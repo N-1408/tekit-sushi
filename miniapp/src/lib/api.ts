@@ -112,6 +112,21 @@ export async function custLogout(): Promise<void> {
   try { await fetch(`${API_BASE}/api/me?type=logout`, { method: 'POST' }) } catch {}
 }
 
+/* Mijozning saqlangan manzillari (faqat checkoutda so'raladi va saqlanadi) */
+export type CustAddr = {
+  id: number; addr: string; lat?: number | null; lon?: number | null;
+  building?: string | null; housing?: string | null; entrance?: string | null; floor?: string | null
+  apartment?: string | null; passcode?: string | null; gate_passcode?: string | null
+  note_driver?: string | null; leave_on_door?: boolean | null
+}
+export async function custAddresses(): Promise<CustAddr[]> {
+  const r = await fetch(`${API_BASE}/api/me?type=addresses`)
+  const j = await r.json().catch(() => null)
+  return (j?.addresses as CustAddr[]) || []
+}
+export async function custAddressDel(id: number): Promise<void> {
+  await fetch(`${API_BASE}/api/me?type=addresses&id=${id}`, { method: 'DELETE' })
+}
 export async function custOtpRequest(phoneD: string): Promise<{ ok: boolean; wait?: number; dev_code?: string }> {
   const r = await fetch(`${API_BASE}/api/me?type=otp-request`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
