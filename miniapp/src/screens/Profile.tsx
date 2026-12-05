@@ -1,6 +1,8 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useStore } from '../lib/store'
+import { useStore, type Branch } from '../lib/store'
+import { MapLinksModal } from '../components/Fulfillment'
+import { haptic } from '../lib/tg'
 import { TopBar, IcPin, Sheet, IcClock, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ModeSwitcher, ThemeToggle, LangPicker, BrandLogo } from '../components/ui'
 
 const ROW_ICON: Record<string, React.ReactNode> = {
@@ -11,9 +13,10 @@ const ROW_ICON: Record<string, React.ReactNode> = {
 }
 
 export default function Profile({ variant = 'page' }: { variant?: 'page' | 'panel' }) {
-  const { t, myOrders, favs, role, user, openOb } = useStore()
+  const { t, lang, myOrders, favs, role, user, openOb, ff } = useStore()
   const nav = useNavigate()
   const [sheet, setSheet] = React.useState<null | 'branches' | 'contacts' | 'delivery' | 'about'>(null)
+  const [mapFor, setMapFor] = React.useState<Branch | null>(null)
 
   const rows = [
     { id: 'branches', label: t.pBranches },
@@ -33,14 +36,22 @@ export default function Profile({ variant = 'page' }: { variant?: 'page' | 'pane
     switch (sheet) {
       case 'branches':
         return (
-          <div className="bg-[var(--panel)] border border-navy-line rounded-[18px] p-4">
-            <div className="flex items-center gap-3">
-              <span className="w-10 h-10 rounded-xl bg-navy-soft grid place-items-center text-[var(--acc)]"><IcPin /></span>
-              <div>
-                <div className="text-[14.5px] font-extrabold">{t.branchName}</div>
-                <div className="text-[12px] font-semibold text-[var(--mut2)] mt-0.5">{t.branchSoon}</div>
+          <div className="space-y-2.5">
+            {ff.branches.map(b => (
+              <div key={b.id} className="bg-[var(--panel)] border border-navy-line rounded-[18px] p-4 flex items-center gap-3">
+                <span className="w-10 h-10 rounded-xl bg-navy-soft grid place-items-center text-[var(--acc)] shrink-0"><IcPin s={19} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="text-[14.5px] font-extrabold leading-tight block">{(b.name as any)[lang] || b.name.uz}</span>
+                  <span className="text-[12px] font-semibold text-[var(--mut2)] mt-0.5 block">
+                    {b.hours_24_7 ? '24/7' : ''}{b.address ? ` · ${b.address}` : ''}
+                  </span>
+                </span>
+                <button onClick={() => { haptic('light'); setMapFor(b) }}
+                  className="press focus-ring flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--acc-soft15)] text-[var(--acc)] text-[12.5px] font-extrabold shrink-0 active:scale-95 transition-transform">
+                  {t.mapOpen}
+                </button>
               </div>
-            </div>
+            ))}
           </div>
         )
       case 'contacts':
@@ -161,6 +172,7 @@ export default function Profile({ variant = 'page' }: { variant?: 'page' | 'pane
       <Sheet open={!!sheet} onClose={() => setSheet(null)} title={sheet ? titles[sheet] : ''}>
         {sheetBody()}
       </Sheet>
+      <MapLinksModal branch={mapFor} onClose={() => setMapFor(null)} />
     </div>
   )
 }

@@ -7,6 +7,34 @@ import MapPicker from './MapPicker'
 import { IcLocate, IcPin, IcCheck, IcStore, IcChevL, IcTruck, IcClock, IcInfo } from './ui'
 import { fmt } from '../lib/money'
 
+/* ============ Filial manzili: qaysi xaritada ochish tanlovi ============ */
+const MAP_APPS = [
+  { id: 'google', label: 'Google Maps', url: (la: number, lo: number, nm: string) => `https://www.google.com/maps/search/?api=1&query=${la},${lo}` },
+  { id: 'yandex', label: 'Yandex Maps', url: (la: number, lo: number) => `https://yandex.uz/maps/?ll=${lo},${la}&z=17&pt=${lo},${la}` },
+  { id: '2gis', label: '2GIS', url: (la: number, lo: number) => `https://2gis.uz/tashkent/geo/${lo}%2C${la}` },
+  { id: 'apple', label: 'Apple Maps', url: (la: number, lo: number, nm: string) => `https://maps.apple.com/?ll=${la},${lo}&q=${encodeURIComponent(nm)}` },
+]
+
+export function MapLinksModal({ branch, onClose }: { branch: Branch | null; onClose: () => void }) {
+  const { t, lang } = useStore()
+  const b = branch
+  return (
+    <Modal open={!!b} onClose={onClose} title={t.mapChoose} width={420}>
+      <div className="space-y-2.5">
+        {MAP_APPS.map(m => (
+          <a key={m.id} href={b && b.lat != null && b.lon != null ? m.url(b.lat, b.lon, (b.name as any)[lang] || b.name.uz) : '#'}
+            target="_blank" rel="noreferrer" onClick={() => haptic('light')}
+            className="press focus-ring flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-[var(--panel)] border border-[var(--line2)] hover:border-[var(--acc-line50)] active:scale-[.99] transition-all">
+            <span className="w-9 h-9 rounded-xl bg-[var(--acc-soft15)] text-[var(--acc)] grid place-items-center shrink-0"><IcPin s={17} /></span>
+            <span className="text-[14.5px] font-extrabold text-[var(--ink)]">{m.label}</span>
+            <span className="ml-auto text-[var(--ink3)] grid"><IcChevR s={16} /></span>
+          </a>
+        ))}
+      </div>
+    </Modal>
+  )
+}
+
 /* ============ Filiallar va jadval ============
  * YAGONA manba: store.ff (server /api/branches dan keladi).
  * Bu faylga faqat UI tiplari kiradi; ixtiyoriy operatsion qiymat YOZILMAYDI. */
@@ -426,6 +454,7 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
   /* Jadval admin'da yozilmagan bo'lsa ham vaqt tanlash ishlaydi: standart 1 soatlik qadamlar */
   const effCfg = cfg || { slot_minutes: 60, prep_minutes: 0, days_ahead: 6 }
   const [branch, setBranch] = useState<string | null>(null)
+  const [mapFor, setMapFor] = useState<Branch | null>(null)
   const [asap, setAsap] = useState(true)
   const [date, setDate] = useState<string | null>(null)
   const [time, setTime] = useState<string | null>(null)
@@ -466,6 +495,7 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
     : null
 
   return (
+    <>
     <Modal open={open} onClose={onClose} title={t.pickTitle} width={480}
       foot={
         <div className="flex gap-2.5">
@@ -502,7 +532,12 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
                       {b.address ? ` · ${b.address}` : ''}
                     </span>
                   </span>
-                  {sel && <span className="text-[var(--acc)] shrink-0"><IcCheck s={18} /></span>}
+<span role="button" aria-label={t.mapOpen} tabIndex={-1}
+                    onClick={(e: React.MouseEvent) => { e.stopPropagation(); haptic('light'); setMapFor(b) }}
+                    className="press w-10 h-10 rounded-xl grid place-items-center shrink-0 bg-[var(--acc-soft15)] text-[var(--acc)] active:scale-95 transition-transform">
+                    <IcPin s={17} />
+                  </span>
+                                    {sel && <span className="text-[var(--acc)] shrink-0"><IcCheck s={18} /></span>}
                 </button>
               )
             })}
@@ -584,6 +619,8 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
         )}
       </div>
     </Modal>
+    <MapLinksModal branch={mapFor} onClose={() => setMapFor(null)} />
+    </>
   )
 }
 
