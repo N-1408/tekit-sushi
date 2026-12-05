@@ -1,7 +1,7 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore, type Branch } from '../lib/store'
-import OtpModal from '../components/OtpModal'
+import LoginModal from '../components/LoginModal'
 import { TGA, haptic } from '../lib/tg'
 import { MapLinksModal } from '../components/Fulfillment'
 import { TopBar, IcPin, Sheet, IcClock, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ModeSwitcher, ThemeToggle, LangPicker, BrandLogo } from '../components/ui'
@@ -180,10 +180,10 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
       <MapLinksModal branch={mapFor} onClose={() => setMapFor(null)} />
 
       {!inTg && (
-        <OtpModal
+        <LoginModal
           open={otpOpen}
           onClose={() => setOtpOpen(false)}
-          phoneD={(cust?.phone || '').replace(/^998/, '').slice(-9)}
+          initialPhoneD={(cust?.phone || '').replace(/^998/, '').slice(-9)}
           onVerified={(c) => { setCust(c); haptic('success') }}
         />
       )}

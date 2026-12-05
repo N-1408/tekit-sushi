@@ -66,7 +66,7 @@ async function handleCustomer(req, res, type) {
       if (wait > 0) return res.status(200).json({ ok: true, wait }); // kod allaqachon jo'natilgan
       const code = genOtp();
       const sent = await sendSms(phone, OTP_TEXT(code));
-      if (!sent?.sent) return res.status(502).json({ ok: false, error: 'sms_failed', reason: sent?.reason || null });
+      if (!sent?.sent) return res.status(502).json({ ok: false, error: 'sms_failed', reason: sent?.reason || null, detail: sent?.detail || null });
       await p.query(
         `INSERT INTO otp_codes (phone, code_hash, expires_at, attempts, requested_at)
          VALUES ($1,$2, now() + make_interval(secs => $3), 0, now())

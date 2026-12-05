@@ -1629,9 +1629,9 @@ function DesktopProduct({ p, onClose }: { p: Product; onClose: () => void }) {
   useEffect(() => { const id = window.setTimeout(() => setEnter(true), 10); return () => clearTimeout(id) }, [])
   useEffect(() => {
     const docEl = document.documentElement
+    const prevScrollY = window.scrollY
     const unlock = lockPageScroll()
     const prevPad = document.body.style.paddingRight
-    const prevScrollY = window.scrollY
     const prevFocus = document.activeElement as HTMLElement | null
     // Windows'da skrollbarga yo'qolishidan keladigan siljishni qoplaymiz
     if (window.innerWidth > docEl.clientWidth) {
@@ -1859,8 +1859,8 @@ function ProductSheetMobile({ p, onClose }: { p: Product; onClose: () => void })
   const mountPathRef = useRef<string>('')
   useEffect(() => {
     mountPathRef.current = loc.pathname
-    const unlock = lockPageScroll()
     const prevScrollY = window.scrollY
+    const unlock = lockPageScroll()
     const prevFocus = document.activeElement as HTMLElement | null
         const onKey = (e: KeyboardEvent) => {
       if (!panelRef.current) return

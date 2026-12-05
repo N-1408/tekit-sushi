@@ -4,20 +4,21 @@ import { lockPageScroll } from '../lib/scrolllock'
 import { API_BASE } from '../lib/api'
 import { tgUser, requestLocation, haptic } from '../lib/tg'
 import { IcPin } from '../components/ui'
-import { TelegramWidget } from './admin/common'
 
 const input = 'w-full bg-white border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium text-[#101821] outline-none focus:border-navy focus:ring-2 focus:ring-navy/10 placeholder:text-[#A2A9C6]'
 
 export default function Onboarding() {
-  const { t, user, saveUser, closeOb, showToast } = useStore()
+  const { t, user, saveUser, closeOb } = useStore()
   const u = tgUser()
   const first = !user
   const [step, setStep] = React.useState(0)
   const [name, setName] = React.useState(user?.name || u?.first_name || '')
-  // +998 avtomatik: faqat 9 ta raqam (2 xil kod + 7 raqam) yoziladi
+  // Raqam maydoni 998 ni o'chirmaydi: 998 bilan yozilsa ham qoladi, 9 xona ham qabul qilinadi
   const digitsOf = (v: string) => { let d = (v || '').replace(/\D/g, ''); if (d.startsWith('998')) d = d.slice(3); return d.slice(-9) }
-  const [phoneD, setPhoneD] = React.useState(digitsOf(user?.phone || ''))
-  const fmtPhone = (d: string) => [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ')
+  const [phoneD, setPhoneD] = React.useState(user?.phone ? '998' + digitsOf(user?.phone || '') : '')
+  const fmtPhone = (d: string) => { if (d.startsWith('998')) return [d.slice(0, 3), d.slice(3, 5), d.slice(5, 8), d.slice(8, 10), d.slice(10, 12)].filter(Boolean).join(' '); return [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ') }
+  const to9 = (d: string) => (d.length === 12 && d.startsWith('998') ? d.slice(3) : d)
+  const okPh = (d: string) => d.length === 9 || (d.length === 12 && d.startsWith('998'))
   const [addr, setAddr] = React.useState(user?.addr || '')
   const [coords, setCoords] = React.useState<{ lat: number; lon: number } | null>(user?.lat != null ? { lat: user.lat, lon: user.lon! } : null)
   const [busy, setBusy] = React.useState(false)
@@ -39,7 +40,7 @@ export default function Onboarding() {
             try {
               const r = await fetch('/api/me', { headers: { 'X-Init-Data': wa.initData } })
               const j = r.ok ? await r.json() : null
-              if (j?.ok && j.phone) setPhoneD(digitsOf(j.phone))
+              if (j?.ok && j.phone) setPhoneD('998' + digitsOf(j.phone))
             } catch {}
           }, 1500)
         } else setTgPh('fail')
@@ -72,10 +73,10 @@ export default function Onboarding() {
     if (step === 1 && first && !addr && !busy && locState === 'idle') detect()
   }, [step])
 
-  const valid1 = name.trim().length > 1 && phoneD.length === 9
+  const valid1 = name.trim().length > 1 && okPh(phoneD)
   const commit = (a: string) => {
     haptic('success')
-    saveUser({ tg_id: u?.id, name: name.trim() || u?.first_name || 'Mijoz', phone: '+998' + phoneD, addr: a.trim(), lat: coords?.lat, lon: coords?.lon })
+    saveUser({ tg_id: u?.id, name: name.trim() || u?.first_name || 'Mijoz', phone: '+998' + to9(phoneD), addr: a.trim(), lat: coords?.lat, lon: coords?.lon })
     closeOb()
   }
 
@@ -103,10 +104,7 @@ export default function Onboarding() {
               </div>
               <div>
                 <div className="text-[12px] font-bold text-[#8A93B8] mb-1.5">{t.phone}</div>
-                <div className="flex items-stretch gap-0 rounded-xl border border-navy-line bg-white overflow-hidden focus-within:border-navy focus-within:ring-2 focus-within:ring-navy/10">
-                  <span className="grid place-items-center px-3.5 text-[14px] font-bold text-[#4A5270] bg-white border-r border-navy-line select-none">+998</span>
-                  <input className="flex-1 px-3.5 py-3 text-[14px] font-medium text-[#101821] outline-none bg-white placeholder:text-[#A2A9C6]" type="tel" inputMode="numeric" value={fmtPhone(phoneD)} onChange={e => setPhoneD(e.target.value.replace(/\D/g, '').replace(/^998/, '').slice(0, 9))} placeholder="90 123 45 67" />
-                </div>
+                <input className={input} type="tel" inputMode="numeric" value={fmtPhone(phoneD)} onChange={e => setPhoneD(e.target.value.replace(/\D/g, '').slice(0, 12))} placeholder="998 90 123 45 67" />
               </div>
               {!!u && (
                 <div>
@@ -122,15 +120,6 @@ export default function Onboarding() {
                 {t.obNext}
               </button>
               <button onClick={() => commit('')} className="w-full py-3 text-[13px] font-bold text-[#8A93B8] press">{t.obSkip}</button>
-              {!u && (
-                <div className="pt-2 mt-1 border-t border-navy-line">
-                  <div className="pt-2 pb-1 text-center text-[12px] font-bold text-[#8A93B8]">{t.aTgSub}</div>
-                  <TelegramWidget scope="user" label={t.aTgContinue} phoneLabel={t.aTgOrPhone} onResult={(r, j) => {
-                    if (r === 'ok' && j?.tg_id) { saveUser({ tg_id: j.tg_id, name: j.name || name.trim() || 'Mijoz' }); haptic('success') }
-                    else if (r === 'fail') showToast(t.aTgErr)
-                  }} />
-                </div>
-              )}
             </div>
           ) : (
             <div className="space-y-3.5 anim-up">

@@ -20,9 +20,11 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
   const last = myOrders[0]
   const [name, setName] = React.useState(last?.name || user?.name || '')
   // +998 avtomatik: faqat 9 ta raqam (2 xil kod + 7 raqam) yoziladi
-  const digitsOf = (v: string) => { let d = (v || '').replace(/\D/g, ''); if (d.startsWith('998')) d = d.slice(3); return d.slice(-9) }
+  const digitsOf = (v: string) => { let d = (v || '').replace(/\D/g, ''); if (!d.startsWith('998') && d.length === 9) d = '998' + d; return d.slice(0, 12) }
   const [phoneD, setPhoneD] = React.useState(digitsOf(last?.phone || user?.phone || ''))
-  const fmtPhone = (d: string) => [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ')
+  const fmtPhone = (d: string) => { if (d.startsWith('998')) return [d.slice(0, 3), d.slice(3, 5), d.slice(5, 8), d.slice(8, 10), d.slice(10, 12)].filter(Boolean).join(' '); return [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ') }
+  const phone9 = (d: string) => (d.length === 12 && d.startsWith('998') ? d.slice(3) : d)
+  const okPh = (d: string) => d.length === 9 || (d.length === 12 && d.startsWith('998'))
   const [addr, setAddr] = React.useState(last?.addr || user?.addr || '')
   const [pay, setPay] = React.useState<'cash' | 'online'>('cash')
   const [changeAmt, setChangeAmt] = React.useState('')
@@ -137,11 +139,11 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
   }, [cust?.phone, cust?.name])
 
   const pickOk = !!(pickup && pickup.branch && (pickup.asap || (pickup.date && pickup.time)))
-  const valid = name.trim().length > 1 && phoneD.length === 9 && !!mode && !outside && (mode === 'pickup' ? pickOk : addr.trim().length > 4)
+  const valid = name.trim().length > 1 && okPh(phoneD) && !!mode && !outside && (mode === 'pickup' ? pickOk : addr.trim().length > 4)
 
   async function submit() {
     /* Telefon hali tasdiqlanmagan: avval SMS kod (bir marta), keyin buyurtma */
-    if (!cust && phoneD.length === 9) {
+    if (!cust && okPh(phoneD)) {
       setOtpOpen(true)
       return
     }
@@ -160,7 +162,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
       const r = await fetch('/api/order', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name, phone: '+998' + phoneD, mode,
+          name, phone: '+998' + phone9(phoneD), mode,
           delivery_type: mode,
           address: mode === 'delivery' ? addr : null,
           lat: mode === 'delivery' ? (user?.lat ?? null) : null,
@@ -190,11 +192,11 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
           if (w?.openLink) w.openLink(j.pay_url)
           else window.location.href = j.pay_url
         }
-        saveMyOrder({ oid: j.order_id, at: new Date().toISOString(), status: 'new', items, sum: j.grand_total ?? grand, mode, pay, addr: mode === 'delivery' ? addr : branchLabel(t, pickup?.branch, ff.branches, lang), name, phone: '+998' + phoneD, branch: mode === 'pickup' && pickup ? pickup.branch : null, when: pickupWhen, fee: mode === 'delivery' ? dFee : 0, discount })
+        saveMyOrder({ oid: j.order_id, at: new Date().toISOString(), status: 'new', items, sum: j.grand_total ?? grand, mode, pay, addr: mode === 'delivery' ? addr : branchLabel(t, pickup?.branch, ff.branches, lang), name, phone: '+998' + phone9(phoneD), branch: mode === 'pickup' && pickup ? pickup.branch : null, when: pickupWhen, fee: mode === 'delivery' ? dFee : 0, discount })
         clearCart()
         idemRef.current = ''
         setTimeout(refreshOrders, 2500)
-        saveUser({ name: name.trim() || user?.name || '', phone: phoneD.length === 9 ? '+998' + phoneD : (user?.phone || ''), addr: mode === 'delivery' && addr.trim() ? addr.trim() : (user?.addr ?? '') })
+        saveUser({ name: name.trim() || user?.name || '', phone: okPh(phoneD) ? '+998' + phone9(phoneD) : (user?.phone || ''), addr: mode === 'delivery' && addr.trim() ? addr.trim() : (user?.addr ?? '') })
       }
     } catch { setErr(t.orderFail) }
     setBusy(false)
@@ -223,11 +225,8 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
             <Line label={t.contactInfo}>
               <div className="flex flex-wrap gap-2">
                 <input className={input + ' flex-1 min-w-[168px]'} value={name} onChange={e => setName(e.target.value)} placeholder={t.namePh} />
-                <div className="flex items-center gap-1.5 bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 focus-within:border-navy focus-within:ring-2 focus-within:ring-navy/10 flex-1 min-w-[168px]">
-                  <span className="text-[14px] font-extrabold text-[var(--mut2)]">+998</span>
-                  <input className="flex-1 min-w-0 bg-transparent text-[14px] font-medium outline-none placeholder:text-[var(--mut2)]" type="tel" inputMode="numeric" autoComplete="tel-national"
-                    value={fmtPhone(phoneD)} onChange={e => setPhoneD(e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="90 123 45 67" />
-                </div>
+                <input className={input + ' flex-1 min-w-[168px]'} type="tel" inputMode="numeric" autoComplete="tel-national"
+                  value={fmtPhone(phoneD)} onChange={e => setPhoneD(e.target.value.replace(/\D/g, '').slice(0, 12))} placeholder="998 90 123 45 67" />
               </div>
             </Line>
 
@@ -378,7 +377,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
       <OtpModal
         open={otpOpen}
         onClose={() => setOtpOpen(false)}
-        phoneD={phoneD}
+        phoneD={phone9(phoneD)}
         name={name.trim()}
         onVerified={(c) => { setCust(c); haptic('medium'); doPlace() }}
       />

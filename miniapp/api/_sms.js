@@ -71,7 +71,7 @@ export async function sendSms(phone, text) {
       if (j?.error && /token/i.test(String(j.error))) eskizToken = null; // token_expired: keyingi chaqiruvda yangilanadi
       if (!r.ok) {
         console.error('[sms eskiz] send failed', r.status, body.slice(0, 300));
-        return { provider, sent: false, reason: 'send_failed', status: r.status };
+        return { provider, sent: false, reason: 'send_failed', status: r.status, detail: body.slice(0, 180) };
       }
       return { provider, sent: true, id: j?.id ?? null, status: j?.status ?? null };
     } catch (e) {
