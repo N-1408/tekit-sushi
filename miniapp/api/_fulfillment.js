@@ -1,7 +1,7 @@
 // Fulfillment uchun YAGONA server tomoni manbasi: filiallar va sozlamalar.
 //
 // TASDIQLANGAN FAKTLAR (2026-11-14, egasidan): ikkita filial bor —
-// Nukus ko'cha filiali va Sampi filiali; ikkalasi 24/7 ishlaydi.
+// Mirobod filiali va Sampi filiali; ikkalasi 24/7 ishlaydi.
 // Boshqa hamma operatsion qiymat (manzil, kordinata, tayyorlash vaqti,
 // yetkazib berish zonasi, jadval intervallari, gorizontal) hali tasdiqlanmagan
 // va ixtiyoriy YOZILMAYDI: null/yo'q qoldiriladi. Qo'shimcha sozlamalar
@@ -15,13 +15,13 @@
 
 export const BRANCHES = [
   {
-    id: 'nukus',
-    name: { uz: 'Nukus ko\u2018cha filiali (Parkwood)', ru: 'Филиал на Нукус коча (Парквуд)' },
+    id: 'mirobod',
+    name: { uz: 'Mirobod filiali (Parkwood)', ru: 'Филиал Миробод (Парквуд)' },
     hours_24_7: true,
     address: null, // manzil matni egadan tasdiqlangach yoziladi
-    lat: 41.28666, // Mirobod, Nukus ko'chasi (Parkwood) — Yandex: 41.28666, 69.27274
+    lat: 41.28666, // Parkwood — Yandex: 41.28666, 69.27274
     lon: 69.27274,
-    delivery_radius_km: Number(process.env.DELIVERY_RADIUS_NUKUS_KM || 12),
+    delivery_radius_km: Number(process.env.DELIVERY_RADIUS_MIROBOD_KM || 12),
   },
   {
     id: 'sampi',

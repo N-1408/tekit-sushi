@@ -555,14 +555,14 @@ export async function syncMenu(pool, { activate = true } = {}) {
 // ---------------------------------------------------------------------------
 // Buyurtmani iiko'ga yaratish (oshxona darhol ko'radi).
 // Filial -> organizatsiya xaritasi (env bilan almashtiriladi):
-//   IIKO_ORG_SAMPI, IIKO_ORG_NUKUS. Yetkazib berish buyurtmalarida filial
+//   IIKO_ORG_SAMPI, IIKO_ORG_MIROBOD. Yetkazib berish buyurtmalarida filial
 // tanlanmaguncha IIKO_ORGANIZATION_ID (standart) ishlatiladi.
 // Muhim: xato bo'lsa buyurtma baribir mahalliy bazada saqlanadi — iiko
 // integratsiyasi buyurtma qabul qilinishiga to'sqinlik qilmaydi.
 // ---------------------------------------------------------------------------
 const BRANCH_TO_ORG = {
   sampi: process.env.IIKO_ORG_SAMPI || '65317b0c-a016-453e-91a9-beefaef771dc',
-  nukus: process.env.IIKO_ORG_NUKUS || 'a030af58-a576-4952-a539-d9a7abc80fd1',
+  mirobod: process.env.IIKO_ORG_MIROBOD || 'a030af58-a576-4952-a539-d9a7abc80fd1',
 };
 
 const tgCache = {}; // orgId -> { id, at }
@@ -602,7 +602,8 @@ async function firstTerminalGroup(orgId) {
 
 export async function createIikoOrder(pool, order) {
   try {
-    const orgId = (order.branch && BRANCH_TO_ORG[order.branch]) || process.env.IIKO_ORGANIZATION_ID || null;
+    const branchKey = order.branch === 'nukus' ? 'mirobod' : order.branch; // eski buyurtmalar uchun moslash
+    const orgId = (branchKey && BRANCH_TO_ORG[branchKey]) || process.env.IIKO_ORGANIZATION_ID || null;
     if (!orgId) return { skipped: true, reason: 'org_not_set' };
 
     const ids = (order.items || []).map((i) => i.id);

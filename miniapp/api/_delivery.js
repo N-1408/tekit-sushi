@@ -61,13 +61,14 @@ async function tmCall(method, params = {}, httpMethod = 'POST') {
 // egadan ko'cha manzillari tasdiqlangach almashtiriladi)
 const BRANCH_PICKUP = {
   sampi: 'Tekit Sushi, Sampi filiali (41.355357, 69.334227)',
-  nukus: "Tekit Sushi, Nukus ko'cha filiali — Parkwood (41.28666, 69.27274)",
+  mirobod: "Tekit Sushi, Mirobod filiali — Parkwood (41.28666, 69.27274)",
 };
 
 async function orderBranchId(orderId) {
   try {
     const q = await getPool().query('SELECT branch FROM orders WHERE id=$1', [String(orderId)]);
-    return String(q.rows[0]?.branch || '').trim().toLowerCase();
+    const bid = String(q.rows[0]?.branch || '').trim().toLowerCase();
+    return bid === 'nukus' ? 'mirobod' : bid; // eski buyurtmalar uchun moslash
   } catch { return ''; }
 }
 
@@ -132,7 +133,7 @@ export async function createDelivery(order) {
 
 // Mijozga eng yaqin filial (kordinata bo'yicha); kordinata yo'q bo'lsa sampi
 function nearestBranchId(lat, lon) {
-  const coords = { sampi: [41.355357, 69.334227], nukus: [41.28666, 69.27274] };
+  const coords = { sampi: [41.355357, 69.334227], mirobod: [41.28666, 69.27274] };
   if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) return 'sampi';
   let best = 'sampi', bd = Infinity;
   for (const [id, [la, lo]] of Object.entries(coords)) {
