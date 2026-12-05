@@ -1017,6 +1017,13 @@ export function SpicyBadge({ size = 24, className }: { size?: number; className?
 
 /* React.memo: kategoriya almashganda Home qayta render bo'lsa ham propsi
    o'zgarmagan kartalar qayta chizilmaydi — ro'yxatdagi "qotish" shundan edi. */
+export const IcWeight = () => (
+  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6.5 8.5h11L19 20H5L6.5 8.5z" />
+    <path d="M9.5 8.5a2.5 2.5 0 1 1 5 0" />
+  </svg>
+)
+
 export const ProductCard = React.memo(function ProductCard({ p, i = 0 }: { p: Product; i?: number }) {
   const { cart, add, setQty, lang, t, openP } = useStore()
   const imgRef = useRef<HTMLImageElement | null>(null) // savatga uchish animatsiyasi manbasi
@@ -1051,7 +1058,7 @@ export const ProductCard = React.memo(function ProductCard({ p, i = 0 }: { p: Pr
       style={{ animationDelay: `${Math.min(i * 40, 280)}ms` }}>
       <div className={`relative aspect-square rounded-[12px] overflow-hidden bg-[var(--sheet)] shrink-0 ${inCart ? 'ring-1 ring-inset ring-[var(--chip-on)]/45' : ''}`}>
         <img ref={imgRef} src={pImg(p) || undefined} alt={pName(p, lang)} loading="lazy" decoding="async" className="w-full h-full object-cover" />
-        {wtxt && <span className="absolute bottom-2 left-2 bg-black/45 text-white text-[11px] font-bold px-2 py-1 rounded-[8px] backdrop-blur-[2px]">{wtxt}</span>}
+        {wtxt && <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 bg-black/45 text-white text-[11px] font-bold px-2 py-1 rounded-[8px] backdrop-blur-[2px]">{p.weight ? <IcWeight /> : null}{wtxt}</span>}
         {isSpicy(p) && <SpicyBadge size={26} className="absolute top-2 right-2 tk-spicy-ember bg-black/40 backdrop-blur-[2px] shadow-sm" />}
         {inCart && !desk && (
           <span className="absolute top-2 left-2 min-w-[22px] h-[22px] px-1.5 rounded-full bg-[var(--btn)] text-[var(--btn-ink)] text-[12px] font-extrabold grid place-items-center leading-none shadow-[0_3px_8px_-3px_rgba(0,0,0,.35)]">{q}</span>
@@ -1318,7 +1325,7 @@ function useProductModal(p: Product | null) {
     }
     window.setTimeout(() => { busyRef.current = false; setBusy(false) }, 350)
   }
-  return { lang, t, add, setQty, openP, q, setQ, busy, addToCart, anim, sauces, qtyOf, sale, salePct, wtxt, nutrition, reco }
+  return { lang, t, add, setQty, openP, q, setQ, busy, addToCart, anim, sauces, qtyOf, sale, salePct, wtxt, isWeight: !!p?.weight, nutrition, reco }
 }
 
 /* Tavsifda menyu ma'lumotidan kelgan literal \n qoldiqlarini haqiqiy qatorboshiga aylantirish */
@@ -1667,7 +1674,7 @@ function DesktopProduct({ p, onClose }: { p: Product; onClose: () => void }) {
                     −{m.salePct}%
                   </span>
                 )}
-                {m.wtxt && <span className="absolute bottom-3 left-3 bg-black/45 text-white text-[12px] font-bold px-2.5 py-1.5 rounded-[9px]">{m.wtxt}</span>}
+                {m.wtxt && <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 bg-black/45 text-white text-[12px] font-bold px-2.5 py-1.5 rounded-[9px]">{m.isWeight ? <IcWeight /> : null}{m.wtxt}</span>}
               </div>
               <div className="mt-4 flex items-center gap-2">
                 <div className="text-[22px] font-extrabold leading-tight">{pName(p, m.lang)}</div>
@@ -1950,7 +1957,7 @@ function ProductSheetMobile({ p, onClose }: { p: Product; onClose: () => void })
                 −{m.salePct}%
               </span>
             )}
-            {m.wtxt && <span className="absolute bottom-2.5 left-3 bg-black/45 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg">{m.wtxt}</span>}
+            {m.wtxt && <span className="absolute bottom-2.5 left-3 inline-flex items-center gap-1 bg-black/45 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg">{m.isWeight ? <IcWeight /> : null}{m.wtxt}</span>}
           </div>
           <div className="mt-3.5 flex items-center gap-2">
             <div className="text-[21px] font-extrabold leading-tight">{pName(p, m.lang)}</div>
