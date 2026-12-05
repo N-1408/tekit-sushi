@@ -96,7 +96,7 @@ export default async (req, res) => {
     }
     const cleanItems = o.items
       .filter(i => i && typeof i.id === 'string' && Number(i.q) > 0)
-      .map(i => ({ id: String(i.id).slice(0, 40), q: Math.min(50, Math.round(Number(i.q))) }));
+      .map(i => ({ id: String(i.id).slice(0, 80), q: Math.min(50, Math.round(Number(i.q))) }));
     if (!cleanItems.length) return res.status(400).json({ ok: false, error: 'Buyurtma tarkibi noto\u02bbg\u02bbri' });
 
     // Mijoz ma'lumotlari: ism va telefon formati server tomonda tekshiriladi
