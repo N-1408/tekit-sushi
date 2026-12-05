@@ -1,16 +1,44 @@
 // SMS adapter: SMS_PROVIDER = mock | eskiz
 // Eskiz: shartnoma bitgach ESKIZ_EMAIL + ESKIZ_PASSWORD env qo'yiladi, token avtomatik olinadi.
+// Eskiz talabi: mobile_phone = 998XXXXXXXXX (12 raqam), from = tasdiqlangan sender nomi.
 let eskizToken = null;
+let eskizTokenAt = 0;
+const TOKEN_TTL_MS = 25 * 24 * 3600 * 1000; // token 30 kun yashaydi, 25 kundan keyin yangilaymiz
+
+function normUzPhone(p) {
+  let d = String(p || '').replace(/\D/g, '');
+  if (d.length === 9) d = '998' + d;          // 901234567
+  else if (d.length === 11 && d.startsWith('8')) d = '998' + d.slice(1); // 8901234567
+  else if (d.length === 12 && !d.startsWith('998')) return null;
+  if (!/^998\d{9}$/.test(d)) return null;
+  return d;
+}
+
 async function getEskizToken() {
-  if (eskizToken) return eskizToken;
+  if (eskizToken && Date.now() - eskizTokenAt < TOKEN_TTL_MS) return eskizToken;
   const r = await fetch('https://notify.eskiz.uz/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: process.env.ESKIZ_EMAIL, password: process.env.ESKIZ_PASSWORD }),
   });
-  const j = await r.json().catch(() => ({}));
+  const body = await r.text().catch(() => '');
+  let j = {};
+  try { j = JSON.parse(body); } catch { /* no-op */ }
   eskizToken = j?.data?.token || null;
+  eskizTokenAt = Date.now();
+  if (!eskizToken) {
+    eskizTokenAt = 0;
+    console.error('[sms eskiz] login failed', r.status, body.slice(0, 300));
+  }
   return eskizToken;
+}
+
+async function eskizSend(token, to, text) {
+  return fetch('https://notify.eskiz.uz/api/message/sms/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ mobile_phone: to, message: text, from: (process.env.ESKIZ_FROM || '4546') }),
+  });
 }
 
 export async function sendSms(phone, text) {
@@ -21,19 +49,35 @@ export async function sendSms(phone, text) {
   }
   if (provider === 'eskiz') {
     if (!process.env.ESKIZ_EMAIL || !process.env.ESKIZ_PASSWORD) return { provider, sent: false, reason: 'unconfigured' };
+    const to = normUzPhone(phone);
+    if (!to) {
+      console.error('[sms eskiz] bad phone format, digits:', String(phone || '').replace(/\D/g, '').length);
+      return { provider, sent: false, reason: 'bad_phone' };
+    }
     try {
-      const token = await getEskizToken();
+      let token = await getEskizToken();
       if (!token) return { provider, sent: false, reason: 'no_token' };
-      const r = await fetch('https://notify.eskiz.uz/api/message/sms/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ mobile_phone: String(phone).replace(/^\+?998/, ''), message: text, from: (process.env.ESKIZ_FROM || '4545') }),
-      });
-      return { provider, sent: r.ok };
+      let r = await eskizSend(token, to, text);
+      // 401/403: token eskirgan yoki bekor — yangilab BIR marta qayta urinamiz (2xx da hech qachon qayta yuborilmaydi)
+      if (r.status === 401 || r.status === 403) {
+        eskizToken = null;
+        token = await getEskizToken();
+        if (!token) return { provider, sent: false, reason: 'no_token' };
+        r = await eskizSend(token, to, text);
+      }
+      const body = await r.text().catch(() => '');
+      let j = {};
+      try { j = JSON.parse(body); } catch { /* no-op */ }
+      if (j?.error && /token/i.test(String(j.error))) eskizToken = null; // token_expired: keyingi chaqiruvda yangilanadi
+      if (!r.ok) {
+        console.error('[sms eskiz] send failed', r.status, body.slice(0, 300));
+        return { provider, sent: false, reason: 'send_failed', status: r.status };
+      }
+      return { provider, sent: true, id: j?.id ?? null, status: j?.status ?? null };
     } catch (e) {
-      console.error('eskiz send', e?.message);
-      return { provider, sent: false };
+      console.error('[sms eskiz] send error', e?.message);
+      return { provider, sent: false, reason: 'network' };
     }
   }
-  return { provider: 'mock', sent: false };
+  return { provider, sent: false };
 }

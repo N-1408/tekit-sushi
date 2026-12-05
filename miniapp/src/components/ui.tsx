@@ -378,7 +378,7 @@ function HeaderLang() {
         <span className={`transition-transform duration-150 ${open ? 'rotate-90' : ''}`}><IcChevR s={12} /></span>
       </button>
       <div role="listbox" aria-label="language"
-        className={`absolute right-0 top-[calc(100%+8px)] w-40 rounded-2xl border border-[var(--line)] bg-[var(--panel)] shadow-[0_16px_40px_-16px_rgba(0,0,0,.35)] p-1.5 origin-top-right motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out ${open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}>
+        className={`absolute left-0 top-[calc(100%+8px)] w-40 rounded-2xl border border-[var(--line)] bg-[var(--panel)] shadow-[0_16px_40px_-16px_rgba(0,0,0,.35)] p-1.5 origin-top-left motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out ${open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}>
         {(['uz', 'ru', 'en'] as const).map(l => (
           <button key={l} onClick={() => { setLang(l); haptic('light'); setOpen(false) }} role="option" aria-selected={lang === l}
             className={`press w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-[13px] font-extrabold transition-colors ${lang === l ? 'bg-[var(--chip-on)] text-[var(--chip-on-ink)]' : 'text-[var(--ink2)] hover:bg-[var(--soft)]'}`}>
@@ -812,7 +812,9 @@ const SLIDES: { img: string; b: 'heroB1' | 'heroB2' | 'heroB3' | 'heroB4'; ti: '
 
 /* ---------- markazda almashib turadigan cheksiz karusel ---------- */
 export function HeroSlider() {
-  const { t } = useStore()
+  const { t, mode } = useStore()
+  /* Olib ketish rejimida yetkazib berish banneri ko'rsatilmaydi */
+  const SLIDES_M = mode === 'pickup' ? SLIDES.filter(s => s.ti !== 'heroT4') : SLIDES
   const nav = useNavigate()
   const wrapRef = useRef<HTMLDivElement>(null)
   const [w, setW] = useState(0)
@@ -820,7 +822,7 @@ export function HeroSlider() {
   const [anim, setAnim] = useState(true)
   const timer = useRef<number | null>(null)
   const touch = useRef<{ x: number; y: number } | null>(null)
-  const n = SLIDES.length
+  const n = SLIDES_M.length
 
   useEffect(() => {
     const el = wrapRef.current
@@ -863,7 +865,7 @@ export function HeroSlider() {
   const G = 10
   const slideW = Math.max(0, w - 2 * P)
   const offset = P - i * (slideW + G)
-  const shown = [SLIDES[n - 1], ...SLIDES, SLIDES[0]]
+  const shown = [SLIDES_M[n - 1], ...SLIDES_M, SLIDES_M[0]]
   const dot = ((i - 1) % n + n) % n
 
   return (
@@ -896,7 +898,7 @@ export function HeroSlider() {
       </div>
       {w > 0 && (
       <div className="mt-3 flex justify-center gap-1.5">
-        {SLIDES.map((_, k) => (
+        {SLIDES_M.map((_, k) => (
           <button key={k} onClick={e => { e.stopPropagation(); go(k + 1) }}
             className={`h-2 rounded-full transition-all duration-300 ${k === dot ? 'w-5 bg-navy' : 'w-2 bg-[var(--line2)]'}`} />
         ))}
@@ -2123,7 +2125,9 @@ export function GiftProgress() {
   const { cartSum, t, deliveryCfg } = useStore()
   const [open, setOpen] = useState(false)
   const loc = useLocation()
-  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout')) return null
+  /* Savat/checkout paneli ochiqligida tugma panel ortida qoladi va bosilmaydi — yashiramiz */
+  const panelOpen = useCartPanelOpen()
+  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout') || panelOpen) return null
   const threshold = deliveryCfg?.threshold || 200000
   const left = Math.max(0, threshold - cartSum)
   const pct = Math.min(1, cartSum / threshold)
@@ -2152,7 +2156,7 @@ export function GiftProgress() {
         </button>
       </div>
       {open && createPortal(
-        <div className="fixed inset-0 z-[75] grid place-items-center px-6">
+        <div className="fixed inset-0 z-[96] grid place-items-center px-6">
           <div className="absolute inset-0 bg-black/45 anim-fade" onClick={() => setOpen(false)} />
           <div className="relative anim-pop bg-[var(--sheet)] rounded-[26px] px-6 py-7 w-full max-w-[360px] text-center shadow-[0_30px_80px_rgba(0,0,0,.35)]">
             <button onClick={() => setOpen(false)} className="press absolute top-3 right-3 w-8 h-8 rounded-full bg-[var(--panel)] grid place-items-center text-[var(--mut2)]"><IcX /></button>

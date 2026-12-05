@@ -222,7 +222,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
           <div className={panel ? 'px-4 mt-4 space-y-3.5' : 'px-4 mt-4 space-y-3.5 lg:flex-1 lg:min-w-0 lg:px-0'}>
             <Line label={t.contactInfo}>
               <div className="flex flex-wrap gap-2">
-                <input className={input + ' flex-1 min-w-[168px]'} value={name} onChange={e => setName(e.target.value)} placeholder="Nurmuhammad" />
+                <input className={input + ' flex-1 min-w-[168px]'} value={name} onChange={e => setName(e.target.value)} placeholder={t.namePh} />
                 <div className="flex items-center gap-1.5 bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 focus-within:border-navy focus-within:ring-2 focus-within:ring-navy/10 flex-1 min-w-[168px]">
                   <span className="text-[14px] font-extrabold text-[var(--mut2)]">+998</span>
                   <input className="flex-1 min-w-0 bg-transparent text-[14px] font-medium outline-none placeholder:text-[var(--mut2)]" type="tel" inputMode="numeric" autoComplete="tel-national"
@@ -295,7 +295,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
               {pay === 'online' && (
                 <div className="mt-2.5 bg-navy-soft rounded-xl px-3 py-2.5 text-[13px] font-semibold text-[var(--acc)] leading-snug">{t.payOnlineHint}</div>
               )}
-              {pay === 'cash' && (
+              {pay === 'cash' && mode === 'delivery' && (
                 <div className="mt-2.5 space-y-2.5">
                   <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 text-[13.5px] font-semibold text-amber-800 leading-snug">{t.cashWarn}</div>
                   <input className={input} value={changeAmt} onChange={e => setChangeAmt(e.target.value.replace(/[^0-9 ]/g, ''))}
@@ -307,13 +307,13 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
 
             <Line label={t.promo}>
               <div className="flex gap-2">
-                <input className={input + ' flex-1 uppercase'} value={promoCode} onChange={e => { setPromoCode(e.target.value.toUpperCase()); setPromoPct(0); setPromoMsg('') }} placeholder="TEKIT10" />
+                <input className={input + ' flex-1 uppercase'} value={promoCode} onChange={e => { setPromoCode(e.target.value.toUpperCase()); setPromoPct(0); setPromoMsg('') }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (!promoBusy && promoCode.trim()) applyPromo() } }} placeholder="TEKIT10" />
                 <button onClick={applyPromo} disabled={promoBusy || !promoCode.trim()}
                   className="press px-5 rounded-xl bg-navy text-white text-[13px] font-bold disabled:opacity-40">{t.promoApply}</button>
               </div>
               {promoMsg && <div className={`text-[13px] font-bold mt-1.5 ${promoPct > 0 ? 'text-emerald-600' : 'text-[var(--mut2)]'}`}>{promoMsg}</div>}
             </Line>
-            <Line label={t.comment}><input className={input} value={note} onChange={e => setNote(e.target.value)} placeholder="…" /></Line>
+            <Line label={<label htmlFor="tk-note" className="cursor-text select-none">{t.comment}</label>}><input id="tk-note" className={input} value={note} onChange={e => setNote(e.target.value)} placeholder={t.commentPh} /></Line>
 
           </div>
             <div className={panel ? 'px-4' : 'lg:w-[400px] lg:shrink-0 lg:sticky lg:top-4 lg:px-4 lg:mt-4'}>

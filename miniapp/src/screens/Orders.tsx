@@ -15,6 +15,15 @@ function payLabel(s: string | null | undefined, t: any) {
   if (!s) return ''
   return s === 'paid' ? t.payPaid : s === 'failed' ? t.payFailed : s === 'refunded' ? t.payRefunded : t.payPending
 }
+function itemsWord(n: number, t: any) {
+  if (n === 1) return t.ordItemOne || t.ordItemsN
+  const m10 = n % 10, m100 = n % 100
+  if (t.ordItemFew && t.ordItemFew !== t.ordItemOne) {
+    const few = m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)
+    return few ? t.ordItemFew : t.ordItemsN
+  }
+  return t.ordItemsN
+}
 export const CHIP_STYLE: Record<string, string> = {
   new: 'bg-[var(--chip-new-bg)] text-[var(--chip-new)]',
   confirmed: 'bg-[var(--chip-cf-bg)] text-[var(--chip-cf)]',
@@ -114,7 +123,7 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
         </div>
         <div className="h-px bg-navy-line my-3" />
         <div className="flex justify-between items-center">
-          <span className="text-[11.5px] font-semibold text-[var(--mut2)]">{o.items.length} {t.ordItemsN}</span>
+          <span className="text-[11.5px] font-semibold text-[var(--mut2)]">{o.items.length} {itemsWord(o.items.length, t)}</span>
           <span className="text-[16px] font-extrabold">{fmt(o.sum)} UZS</span>
         </div>
       </div>
@@ -146,7 +155,7 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
       </div>
       <div className="h-px bg-navy-line my-3" />
       <div className="flex justify-between items-center">
-        <span className="text-[11.5px] font-semibold text-[var(--mut2)]">{o.items.length} {t.ordItemsN}</span>
+        <span className="text-[11.5px] font-semibold text-[var(--mut2)]">{o.items.length} {itemsWord(o.items.length, t)}</span>
         <span className="text-[16px] font-extrabold">{fmt(o.sum)} UZS</span>
       </div>
     </div>

@@ -4,7 +4,6 @@ import { useStore, type Branch } from '../lib/store'
 import OtpModal from '../components/OtpModal'
 import { TGA, haptic } from '../lib/tg'
 import { MapLinksModal } from '../components/Fulfillment'
-import { haptic } from '../lib/tg'
 import { TopBar, IcPin, Sheet, IcClock, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ModeSwitcher, ThemeToggle, LangPicker, BrandLogo } from '../components/ui'
 
 const ROW_ICON: Record<string, React.ReactNode> = {
