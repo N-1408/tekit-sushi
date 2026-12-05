@@ -1628,15 +1628,9 @@ function DesktopProduct({ p, onClose }: { p: Product; onClose: () => void }) {
   const panelRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => { const id = window.setTimeout(() => setEnter(true), 10); return () => clearTimeout(id) }, [])
   useEffect(() => {
-    const docEl = document.documentElement
     const prevScrollY = window.scrollY
     const unlock = lockPageScroll()
-    const prevPad = document.body.style.paddingRight
     const prevFocus = document.activeElement as HTMLElement | null
-    // Windows'da skrollbarga yo'qolishidan keladigan siljishni qoplaymiz
-    if (window.innerWidth > docEl.clientWidth) {
-      document.body.style.paddingRight = `${window.innerWidth - docEl.clientWidth}px`
-    }
         requestAnimationFrame(() => panelRef.current?.focus())
     const onKey = (e: KeyboardEvent) => {
       if (!panelRef.current) return
@@ -1655,7 +1649,6 @@ function DesktopProduct({ p, onClose }: { p: Product; onClose: () => void }) {
     return () => {
       document.removeEventListener('keydown', onKey, true)
       unlock()
-      document.body.style.paddingRight = prevPad
       if (Math.abs(window.scrollY - prevScrollY) > 2) window.scrollTo(0, prevScrollY)
       try { prevFocus?.focus?.() } catch {}
     }
