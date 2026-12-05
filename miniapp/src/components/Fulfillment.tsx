@@ -4,7 +4,7 @@ import { useStore, type PickupSel, type MyOrder, type Branch } from '../lib/stor
 import { API_BASE } from '../lib/api'
 import { requestLocation, haptic } from '../lib/tg'
 import MapPicker from './MapPicker'
-import { IcLocate, IcPin, IcCheck, IcStore, IcChevL, IcTruck, IcClock, IcInfo } from './ui'
+import { IcLocate, IcPin, IcCheck, IcStore, IcChevL, IcChevR, IcTruck, IcClock, IcInfo } from './ui'
 import { fmt } from '../lib/money'
 
 /* ============ Filial manzili: qaysi xaritada ochish tanlovi ============ */
