@@ -53,19 +53,26 @@ const call = (name, req, res, urlOverride) => {
 };
 
 // vercel.json rewrites — birma-bir
+// Express 5 da req.query faqat getter (ESM strict rejimda yozish xato beradi) —
+// merge qilib own property sifatida yozamiz
+const setQuery = (req, extra) => {
+  const merged = Object.assign({}, req.query, extra);
+  Object.defineProperty(req, 'query', { value: merged, configurable: true, enumerable: true, writable: true });
+};
+
 app.all('/telegram/webhook', (req, res) => call('telegram', req, res, '/api/telegram'));
 app.all('/api/webhook/delivery', (req, res) => call('webhook', req, res, '/api/webhook?type=delivery'));
 app.all('/api/webhook/payment', (req, res) => call('webhook', req, res, '/api/webhook?type=payment'));
 app.all('/api/delivery-quote', (req, res) => {
-  req.query = { ...req.query, type: 'quote' };
+  setQuery(req, { type: 'quote' });
   return call('branches', req, res, '/api/branches?type=quote');
 });
 app.all('/api/auth', (req, res) => {
-  req.query = { ...req.query, type: 'auth' };
+  setQuery(req, { type: 'auth' });
   return call('admin', req, res, '/api/admin?type=auth');
 });
 app.all('/api/iiko-status', (req, res) => {
-  req.query = { ...req.query, type: 'iiko-status' };
+  setQuery(req, { type: 'iiko-status' });
   return call('admin', req, res, '/api/admin?type=iiko-status');
 });
 app.all('/api/:name', (req, res) => {
