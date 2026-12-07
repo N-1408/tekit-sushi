@@ -584,8 +584,14 @@ export function CatalogNav({ q, setQ, chips, active, onSelect, tapSeq = 0 }: {
      tekislanadi. Skroll bilan bo'lim almashganda qator UMUMAN siljimaydi:
      avval har scroll-spy o'zgarishida qator chapga-o'ngga sudralib, chiplar
      ekrandan uchib ketar va "yo'qolib qolgan" taassurot qoldirar edi
-     (ega qarori 2026-12-08). */
+     (ega qarori 2026-12-08). MUHIM: effect faqat tapSeq ga bog'lanadi —
+     avvalgi versiyada deps da `active` ham bor edi va birinchi tapdan keyin
+     har skroll-spy o'zgarishi qatorni yana siljitardi (ega videoda ko'rgan
+     "ko'chish" aynan shu edi). Faol chip refdan o'qiladi. */
+  const spyActiveRef = useRef<string | null>(null)
+  useEffect(() => { spyActiveRef.current = active })
   useEffect(() => {
+    const active = spyActiveRef.current
     if (open || !active || !tapSeq) return
     const align = () => {
       const strip = stripRef.current
@@ -632,7 +638,7 @@ export function CatalogNav({ q, setQ, chips, active, onSelect, tapSeq = 0 }: {
               {chips.map(c => (
                 <button key={c.id} ref={el => { chipRefs.current[c.id] = el }} role="tab" aria-selected={active === c.id}
                   onClick={() => onSelect(c.id)} tabIndex={open ? -1 : undefined}
-                  className={`press focus-ring flex-none h-[40px] px-4 rounded-full text-[14px] font-bold whitespace-nowrap transition-colors ${active === c.id ? 'bg-[var(--chip-on)] text-[var(--chip-on-ink)]' : 'bg-[var(--soft)] text-[var(--ink2)] hover:text-[var(--ink)]'}`}>
+                  className={`press focus-ring flex-none h-[40px] px-4 rounded-full text-[14px] font-bold whitespace-nowrap transition-colors duration-100 ${active === c.id ? 'bg-[var(--chip-on)] text-[var(--chip-on-ink)]' : 'bg-[var(--soft)] text-[var(--ink2)] hover:text-[var(--ink)]'}`}>
                   {c.label}
                 </button>
               ))}
