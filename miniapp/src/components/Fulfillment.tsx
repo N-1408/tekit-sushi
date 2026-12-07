@@ -4,7 +4,7 @@ import { useStore, type PickupSel, type MyOrder, type Branch } from '../lib/stor
 import { API_BASE } from '../lib/api'
 import { requestLocation, haptic, hasNativeBack } from '../lib/tg'
 import MapPicker from './MapPicker'
-import { IcLocate, IcPin, IcCheck, IcStore, IcChevL, IcChevR, IcTruck, IcClock, IcInfo } from './ui'
+import { IcLocate, IcPin, IcCheck, IcStore, IcChevL, IcChevR, IcTruck, IcClock, IcInfo, IcBolt } from './ui'
 import { fmt } from '../lib/money'
 
 /* ============ Filial manzili: qaysi xaritada ochish tanlovi ============ */
@@ -470,7 +470,8 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
 
   useEffect(() => {
     if (open) {
-      setBranch(pickup?.branch ?? null)
+      /* Bitta filial bo'lsa darhol tanlanadi */
+      setBranch(pickup?.branch ?? (ff.branches.length === 1 ? ff.branches[0].id : null))
       if (pickup?.date && pickup?.time) {
         setAsap(false); setDate(pickup.date); setTime(pickup.time)
       } else {
@@ -489,6 +490,19 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
     setDate(d)
     const s = slotsFor(d, eff).slots
     setTime(s.length ? s[0] : null)
+  }
+  const timeBoxRef = useRef<HTMLDivElement | null>(null)
+  /* Segmentga o'tganda yangi qadam silliq ochiladi va korinadigan joyga suriladi */
+  const openTime = () => {
+    setAsap(false)
+    haptic('light')
+    if (!date) { for (const d of days) { if (slotsFor(d, eff).slots.length) { setDay(d); break } } }
+    window.setTimeout(() => {
+      timeBoxRef.current?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'nearest',
+      })
+    }, 260)
   }
   /* Native oynadan kelgan vaqtni eng yaqin bo'sh slotga tekislaymiz */
   const onNativeTime = (hm: string) => {
@@ -532,8 +546,8 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
             </button>
           )}
           <button onClick={confirm} disabled={!ready} data-autofocus
-            className="press focus-ring flex-1 py-3.5 rounded-2xl bg-navy text-white text-[15px] font-extrabold shadow-[0_10px_22px_-8px_rgba(15,30,154,.6)] active:scale-[.98] transition-transform disabled:opacity-40">
-            {t.delConfirm}
+            className="press focus-ring flex-1 py-3.5 rounded-2xl text-white text-[15px] font-extrabold flex items-center justify-center gap-2 bg-gradient-to-b from-[#1D33C9] to-[#0F1E9A] shadow-[0_12px_26px_-8px_rgba(15,30,154,.65)] active:scale-[.98] transition-all disabled:opacity-40">
+            <IcCheck s={17} /> {t.delConfirm}
           </button>
         </div>
       }>
@@ -548,9 +562,9 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
               const sel = branch === b.id
               return (
                 <button key={b.id} onClick={() => { setBranch(b.id); haptic('light') }}
-                  className={'press focus-ring w-full flex items-center gap-3.5 px-4 py-4 rounded-2xl text-left transition-colors active:scale-[.99] border '
+                  className={'press focus-ring w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-left transition-colors active:scale-[.99] border '
                     + (sel ? 'bg-[var(--acc-soft10)] border-[var(--acc)]' : 'bg-[var(--panel)] border-[var(--line2)] hover:border-[var(--acc-line50)]')}>
-                  <span className={'w-11 h-11 rounded-xl grid place-items-center shrink-0 ' + (sel ? 'bg-[var(--acc)] text-white' : 'bg-[var(--acc-soft15)] text-[var(--acc)]')}><IcStore s={19} /></span>
+                  <span className={'w-10 h-10 rounded-xl grid place-items-center shrink-0 ' + (sel ? 'bg-[var(--acc)] text-white' : 'bg-[var(--acc-soft15)] text-[var(--acc)]')}><IcStore s={18} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="text-[15.5px] font-extrabold text-[var(--ink)] leading-tight block">{b.name[lang] || b.name.uz}</span>
                     <span className="text-[13px] font-bold text-[var(--mut2)] mt-0.5 block">
@@ -563,7 +577,6 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
                     className="press w-10 h-10 rounded-xl grid place-items-center shrink-0 bg-[var(--acc-soft15)] text-[var(--acc)] active:scale-95 transition-transform">
                     <IcPin s={17} />
                   </span>
-                                    {sel && <span className="text-[var(--acc)] shrink-0"><IcCheck s={18} /></span>}
                 </button>
               )
             })}
@@ -579,17 +592,19 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
               <button onClick={() => { setAsap(true); setTime(null); setDate(null); haptic('light') }}
                 className={'press focus-ring flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[13.5px] font-extrabold transition-colors '
                   + (asap ? chipOn : 'text-[var(--mut2)]')}>
-                <IcClock s={15} /> {t.segAsap}
+                <IcBolt s={15} /> {t.segAsap}
               </button>
-              <button onClick={() => { setAsap(false); haptic('light'); if (!date) { for (const d of days) { if (slotsFor(d, eff).slots.length) { setDay(d); break } } } }}
+              <button onClick={openTime}
                 className={'press focus-ring flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[13.5px] font-extrabold transition-colors '
                   + (!asap ? chipOn : 'text-[var(--mut2)]')}>
                 <IcClock s={15} /> {t.pickSchedTitle}
               </button>
             </div>
 
-            {!asap && (
-              <div className="mt-2.5 space-y-2.5">
+            <div className="grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none"
+              style={{ gridTemplateRows: !asap ? '1fr' : '0fr' }} aria-hidden={asap}>
+              <div className="min-h-0 overflow-hidden">
+                <div ref={timeBoxRef} className="mt-2.5 space-y-2.5">
                 <div className="flex gap-2 overflow-x-auto pb-0.5 -mx-0.5 px-0.5">
                   {days.map(d => {
                     const isToday = d === ymdOf(new Date())
@@ -609,16 +624,21 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
                   /* Telefonning o'z vaqt oynasi (native) ochiladi: iOSda tizim
                      g'ildiragi, Androidda soat. Tanlangan vaqt eng yaqin bo'sh
                      slotga tekislanadi. */
-                  <div className="flex items-center gap-2.5 px-3.5 py-3 rounded-xl bg-[var(--panel)] border border-[var(--line2)]">
-                    <span className="text-[var(--acc)] shrink-0"><IcClock s={16} /></span>
+                  <div className="relative press focus-ring flex items-center gap-3 px-3.5 py-3 rounded-xl bg-[var(--panel)] border border-[var(--line2)] active:scale-[.99] transition-colors">
+                    <span className="text-[var(--acc)] shrink-0"><IcClock s={17} /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--mut2)] block leading-tight">{t.pickSchedTitle}</span>
+                      <span className="text-[17px] font-extrabold text-[var(--ink)] tabular-nums leading-tight">{time || '--:--'}</span>
+                    </span>
+                    <span className="text-[12.5px] font-extrabold text-[var(--acc)] flex items-center gap-0.5 shrink-0">{t.pickChange}<IcChevR s={13} /></span>
                     <input type="time" value={time || ''} onChange={e => onNativeTime(e.target.value)}
                       aria-label={t.pickSchedTitle}
-                      className="flex-1 min-w-0 bg-transparent outline-none text-[15px] font-extrabold text-[var(--ink)]" />
-                    {time && <span className="text-[12px] font-extrabold text-[var(--acc)] shrink-0">{pickupWhenText(t, `${date} ${time}`).split(', ')[0]}</span>}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
                   </div>
                 ))}
+                </div>
               </div>
-            )}
+            </div>
           </div>
         )}
         {/* Tanlov xulosasi: tasdiqlashdan oldin filial va vaqt bir joyda korinadi */}
