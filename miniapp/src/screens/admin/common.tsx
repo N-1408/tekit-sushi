@@ -407,13 +407,10 @@ function AdminTabBar() {
     { id: 'access', to: '/admin/access', label: t.aTabA, icon: 'access' },
   ]
   const on = (to: string) => to === '/admin' ? loc.pathname === '/admin' || loc.pathname === '/admin/orders' : loc.pathname.startsWith(to)
-  /* Mijoz taraf Navbar bilan bir xil dizayn (tk-tabbar pill + sirg'aluvchi indikator) */
-  const onIdx = tabs.findIndex(tb => on(tb.to))
+  /* Mijoz taraf Navbar bilan bir xil dizayn (faol tab: ikonka + matn pillasi) */
   return (
     <nav className="tk-tabbar lg:hidden" aria-label="admin">
-      <div className="tk-tab-pill tk-tab-pill-8">
-        <span className="tk-tab-ind" aria-hidden="true"
-          style={{ transform: `translateX(${Math.max(onIdx, 0) * 100}%)`, opacity: onIdx < 0 ? 0 : 1 }} />
+      <div className="tk-tab-pill">
         {tabs.map(tb => {
           const act = on(tb.to)
           return (

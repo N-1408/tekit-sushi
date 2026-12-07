@@ -443,31 +443,25 @@ export function Header() {
           </div>
         </header>
       ) : (
-        /* MOBIL: Feed up uslubidagi yagona ko'k header.
-           1-qator: logo markazda (oq).
-           2-qator: chapda til tugmasi, markazda buyurtma turi, o'ngda tema. */
+        /* MOBIL: yagona qatorli ko'k header.
+           (Ega qarori 2026-12-08: "Buyurtma turi" headerdan olindi — manzil va
+           turi endi faqat buyurtma berish paytida tanlanadi; bo'shagan o'rniga
+           logo ko'chirildi.) Chapda til, markazda logo, o'ngda tema. */
         <header ref={hdrRef} className="relative z-[31] text-white">
           <div className="max-w-[1240px] mx-auto">
-            <div>
-              <div className="flex items-center justify-center px-4 pt-1.5 pb-1">
-                <button onClick={() => nav('/')} aria-label="Tekit Sushi"
-                  className="press flex items-center gap-2 min-w-0 active:opacity-80 transition-opacity">
-                  <img src="/logo-light.png" alt="Tekit Sushi" width={34} height={34}
-                    className="w-[34px] h-[34px] object-contain" />
-                  <span className="text-[15px] font-extrabold tracking-[0.08em] whitespace-nowrap">TEKIT SUSHI</span>
-                </button>
-              </div>
+            <div className="grid grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pt-2.5 pb-2.5">
+              <button onClick={() => { haptic(); setLangOpen(true) }} aria-label={t.language} aria-haspopup="dialog"
+                className="press focus-ring w-11 h-11 grid place-items-center rounded-full bg-[var(--hdr-chip)] active:scale-95 transition-transform justify-self-start">
+                <FlagOf l={lang} s={22} />
+              </button>
+              <button onClick={() => nav('/')} aria-label="Tekit Sushi"
+                className="press flex items-center justify-center gap-2 min-w-0 active:opacity-80 transition-opacity">
+                <img src="/logo-light.png" alt="Tekit Sushi" width={34} height={34}
+                  className="w-[34px] h-[34px] object-contain" />
+                <span className="text-[15px] font-extrabold tracking-[0.08em] whitespace-nowrap">TEKIT SUSHI</span>
+              </button>
+              <ThemeToggle variant="header" />
             </div>
-          </div>
-          {/* 2-qator: chapda til tugmasi, o'ngda tema almashtirgich.
-              (Ega qarori 2026-12-08: "Buyurtma turi" headerdan olib tashlandi —
-              manzil va turi endi faqat buyurtma berish paytida tanlanadi.) */}
-          <div className="flex items-center justify-between px-4 pt-1 pb-2.5 max-w-[1240px] mx-auto">
-            <button onClick={() => { haptic(); setLangOpen(true) }} aria-label={t.language} aria-haspopup="dialog"
-              className="press focus-ring w-11 h-11 grid place-items-center rounded-full bg-[var(--hdr-chip)] active:scale-95 transition-transform">
-              <FlagOf l={lang} s={22} />
-            </button>
-            <ThemeToggle variant="header" />
           </div>
         </header>
       )}
@@ -841,8 +835,6 @@ export function TabBar() {
   return (
     <nav className="tk-tabbar lg:hidden" aria-label={t.menuT}>
       <div className="tk-tab-pill">
-        <span className="tk-tab-ind" aria-hidden="true"
-          style={{ transform: `translateX(${Math.max(onIdx, 0) * 100}%)`, opacity: onIdx < 0 ? 0 : 1 }} />
         {tabs.map(({ id, to, label, Ico }) => {
           const on = loc === to
           return (
