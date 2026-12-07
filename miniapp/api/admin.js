@@ -1,5 +1,7 @@
+import crypto from 'crypto';
 import { getPool } from './_db.js';import { createDelivery } from './_delivery.js';
 import { notifyUser } from './_notify.js';
+import { sendSms } from './_sms.js';
 import { tgUserFrom, cors, failGuard, recordFail, safeEqual, rateLimit } from './_verify.js';
 import { readSession, makeSessionToken, sessionCookieHeader } from './_session.js';
 import { handleAuth } from './_auth.js';
@@ -189,6 +191,70 @@ async function buildStats(P, days) {
   }
 }
 
+
+// Admin kirish: telefon raqam + kod (SMS, yuborib bo'lmasa admin bot chatiga).
+// ADMIN_PHONES (vergul bilan ajratilgan) ro'yxatidagi raqamlargina ruxsat;
+// ro'yxat bo'sh bo'lsa oqim umuman o'chiq (caps: phone_login=false).
+const adminPhones = () => String(process.env.ADMIN_PHONES || '').split(',')
+  .map(s => normPhone(s)).filter(Boolean);
+
+function normPhone(p) {
+  let d = String(p || '').replace(/\D/g, '');
+  if (d.length === 9) d = '998' + d;
+  else if (d.length === 11 && d.startsWith('8')) d = '998' + d.slice(1);
+  if (!/^998\d{9}$/.test(d)) return null;
+  return d;
+}
+
+const otpHash = (code) => crypto.createHash('sha256').update(`${code}${process.env.ADMIN_SESSION_SECRET || ''}`).digest('hex');
+
+async function handlePhoneAuth(req, res) {
+  cors(res, 'GET, POST, OPTIONS');
+  const allowed = adminPhones();
+  if (req.method === 'GET') return res.status(200).json({ ok: true, phone_login: allowed.length > 0 });
+  if (req.method !== 'POST') return res.status(405).json({ ok: false });
+  if (!allowed.length) return res.status(403).json({ ok: false, error: 'disabled' });
+  const phone = normPhone(req.body?.phone);
+  if (!phone || !allowed.includes(phone)) return res.status(403).json({ ok: false, error: 'phone not allowed' });
+  const P = getPool();
+  const key = `phone_otp:${phone}`;
+  const action = String(req.query?.action || '');
+  if (action === 'send') {
+    let prev = null;
+    try { prev = JSON.parse((await P.query('SELECT value FROM settings WHERE key=$1', [key])).rows[0]?.value || 'null'); } catch { /* no-op */ }
+    if (prev && Date.now() < (prev.next_at || 0)) return res.status(429).json({ ok: false, error: 'wait' });
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const rec = { h: otpHash(code), exp: Date.now() + 5 * 60 * 1000, next_at: Date.now() + 60 * 1000, tries: 0 };
+    await P.query(`INSERT INTO settings (key, value) VALUES ($1,$2)
+                   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [key, JSON.stringify(rec)]);
+    const text = `Tekit Sushi admin kodi: ${code}`;
+    const r = await sendSms(phone, text);
+    if (!r.sent) {
+      // SMS yuborilmadi (sender nomi tasdiqlanmagan yoki provayder o'chiq):
+      // kodni admin bot chatiga yuboramiz — oqim ishlashda davom etadi.
+      try { await notifyUser(Number(process.env.ADMIN_CHAT_ID || 0), `🔐 Admin panel kodi: <b>${code}</b>`); } catch { /* no-op */ }
+    }
+    return res.status(200).json({ ok: true });
+  }
+  if (action === 'verify') {
+    const code = String(req.body?.code || '').replace(/\D/g, '');
+    let prev = null;
+    try { prev = JSON.parse((await P.query('SELECT value FROM settings WHERE key=$1', [key])).rows[0]?.value || 'null'); } catch { /* no-op */ }
+    if (prev) {
+      const okCode = !!code && Date.now() <= (prev.exp || 0) && (prev.tries || 0) < 5 && safeEqual(otpHash(code), prev.h || '');
+      if (okCode) {
+        await P.query('DELETE FROM settings WHERE key=$1', [key]);
+        if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ ok: false, error: 'ADMIN_PASSWORD sozlanmagan' });
+        return res.status(200).json({ ok: true, key: process.env.ADMIN_PASSWORD });
+      }
+      prev.tries = (prev.tries || 0) + 1;
+      await P.query(`UPDATE settings SET value=$2 WHERE key=$1`, [key, JSON.stringify(prev)]);
+    }
+    return res.status(401).json({ ok: false, error: 'bad code' });
+  }
+  return res.status(400).json({ ok: false });
+}
+
 export const maxDuration = 60;
 
 export default async (req, res) => {
@@ -196,6 +262,7 @@ export default async (req, res) => {
   if (req.method === 'OPTIONS') return res.status(204).end();
   // Hobby rejada 12 funksiya limiti: auth va iiko-status alohida emas, shu yerda ichki yo'nalish
   if (req.query && req.query.type === 'auth') return handleAuth(req, res);
+  if (req.query && req.query.type === 'phone-auth') return handlePhoneAuth(req, res);
   if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ ok: false, error: 'ADMIN_PASSWORD sozlanmagan' });
   if (req.query && req.query.type === 'iiko-status') {
     if (!(await check(req, res))) return res.status(401).json({ ok: false, error: 'auth' });

@@ -34,6 +34,12 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
   const { roleReady } = useStore()
   const [input, setInput] = React.useState('')
   const [err, setErr] = React.useState('')
+  const [phoneLogin, setPhoneLogin] = React.useState(false)
+  const [phone, setPhone] = React.useState('')
+  const [pcode, setPcode] = React.useState('')
+  const [psent, setPsent] = React.useState(false)
+  const [pbusy, setPbusy] = React.useState(false)
+  const [perr, setPerr] = React.useState('')
   const { t } = useStore()
   const [sessOk, setSessOk] = React.useState(false)
   const [oauthOk, setOauthOk] = React.useState(tgOAuthConfigured())
@@ -71,6 +77,35 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
     if (!key) { setErr(''); return }
     verify(key).then(ok => { if (!ok) { try { localStorage.removeItem('tk-admin') } catch {}; setKey('') } })
   }, [roleOk, key, verify])
+  // Telefon bilan kirish: serverga ruxsat berilgan raqamlar ro'yxati (ADMIN_PHONES) bor-yo'qligini so'raymiz
+  React.useEffect(() => {
+    let alive = true
+    fetch('/api/admin?type=phone-auth').then(r => r.ok ? r.json() : null).then(j => {
+      if (alive && j?.ok && j.phone_login) setPhoneLogin(true)
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  const sendPhoneCode = React.useCallback(async () => {
+    setPbusy(true); setPerr('')
+    try {
+      const r = await fetch('/api/admin?type=phone-auth&action=send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }) })
+      const j = await r.json().catch(() => null)
+      if (j?.ok) { setPsent(true); haptic('success') } else { setPerr(j?.error === 'wait' ? t.aPhoneWait : t.aPhoneBad); haptic('error') }
+    } catch { setPerr(t.aPhoneBad) } finally { setPbusy(false) }
+  }, [phone, t])
+
+  const verifyPhoneCode = React.useCallback(async () => {
+    setPbusy(true); setPerr('')
+    try {
+      const r = await fetch('/api/admin?type=phone-auth&action=verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, code: pcode }) })
+      const j = await r.json().catch(() => null)
+      if (j?.ok && j.key) {
+        const ok = await verify(j.key)
+        if (ok) { setKey(j.key); haptic('success') } else { setPerr(t.wrongPass); haptic('error') }
+      } else { setPerr(t.aPhoneBad); haptic('error') }
+    } catch { setPerr(t.aPhoneBad) } finally { setPbusy(false) }
+  }, [phone, pcode, verify, t])
 
   // Brauzer sessiyasi (Telegram Login cookie) va OAuth qaytishi
   React.useEffect(() => {
@@ -176,6 +211,36 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
             {t.login}
           </button>
           {err && <div className="mt-2 text-center text-[12.5px] font-bold a-bad-text">{t.wrongPass}</div>}
+          <div className="mt-5 flex items-center gap-3 text-[11px] font-bold text-[var(--mut)]">
+            <span className="h-px flex-1 bg-[var(--line2)]" /><span>yoki</span><span className="h-px flex-1 bg-[var(--line2)]" />
+          </div>
+          {phoneLogin && (
+            <>
+              <p className="mt-4 text-center text-[13px] font-semibold text-[var(--mut3)]">{t.aPhone}</p>
+              <input value={phone} onChange={e => setPhone(e.target.value)} type="tel" inputMode="numeric"
+                className="mt-2.5 w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium outline-none focus:border-[var(--btn)]" placeholder="+998 90 123 45 67" />
+              {!psent ? (
+                <button onClick={() => { void sendPhoneCode() }} disabled={pbusy}
+                  className="press mt-3 w-full py-3.5 rounded-2xl bg-[var(--btn)] text-[var(--btn-ink)] text-[15px] font-extrabold shadow-[0_10px_22px_-8px_rgba(15,30,154,.6)] active:scale-[.98] transition-transform disabled:opacity-60">
+                  {t.aPhoneSend}
+                </button>
+              ) : (
+                <>
+                  <input value={pcode} onChange={e => setPcode(e.target.value)} type="text" inputMode="numeric" maxLength={6}
+                    className="mt-2.5 w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium tracking-[6px] outline-none focus:border-[var(--btn)]" placeholder="••••••" />
+                  <button onClick={() => { void verifyPhoneCode() }} disabled={pbusy}
+                    className="press mt-3 w-full py-3.5 rounded-2xl bg-[var(--btn)] text-[var(--btn-ink)] text-[15px] font-extrabold shadow-[0_10px_22px_-8px_rgba(15,30,154,.6)] active:scale-[.98] transition-transform disabled:opacity-60">
+                    {t.login}
+                  </button>
+                  <button onClick={() => { void sendPhoneCode() }} disabled={pbusy}
+                    className="press mt-2 w-full py-1 text-[12.5px] font-bold text-[#229ED9]">
+                    {t.aPhoneResend}
+                  </button>
+                </>
+              )}
+              {perr && <div className="mt-2 text-center text-[12.5px] font-bold a-bad-text">{perr}</div>}
+            </>
+          )}
         </div>
       </div>
     )
