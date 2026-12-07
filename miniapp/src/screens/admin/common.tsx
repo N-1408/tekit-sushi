@@ -37,6 +37,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
   const [err, setErr] = React.useState('')
   const { t } = useStore()
   const [sessOk, setSessOk] = React.useState(false)
+  const [oauthOk, setOauthOk] = React.useState(tgOAuthConfigured())
   const [tgState, setTgState] = React.useState<'' | 'pending' | 'fail'>('')
   const [checking, setChecking] = React.useState(true)
   const [data, setData] = React.useState<AdminData | null>(() => {
@@ -45,6 +46,17 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
   const roleOk = !!uid && role === 'admin'
 
   React.useEffect(() => { startSessionWatch() }, [])
+  /* Build'da VITE_TELEGRAM_LOGIN_CLIENT_ID bo'lmasa ham tugma chiqsin:
+     server botinfo orqali botning raqamli id'ini beradi (oauth.telegram.org
+     client_id sifatida aynan raqamli id oladi). */
+  React.useEffect(() => {
+    if (tgOAuthConfigured() || tgUser()) return
+    let alive = true
+    fetch('/api/auth?action=botinfo').then(r => r.ok ? r.json() : null).then(j => {
+      if (alive && j?.ok && j.id) setOauthOk(true)
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [])
 
   const verify = React.useCallback(async (k: string) => {
     if (!k) return false
@@ -142,7 +154,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
           </div>
           <h1 className="mt-4 text-center text-[19px] font-extrabold">{t.aTgLogin}</h1>
           <p className="mt-1.5 text-center text-[13px] font-medium text-[var(--mut2)] leading-relaxed">{t.aTgSub}</p>
-          {tgOAuthConfigured() && !tgUser() && (
+          {(tgOAuthConfigured() || oauthOk) && !tgUser() && (
             <>
               <button onClick={() => tgOAuthStart()}
                 className="press mt-5 w-full py-3.5 rounded-full bg-[#229ED9] text-white text-[15px] font-extrabold shadow-[0_10px_22px_-8px_rgba(34,158,217,.7)] active:scale-[.98] transition-transform flex items-center justify-center gap-2.5">

@@ -21,6 +21,7 @@ function Body() {
  const [q, setQ] = React.useState('')
  const [syncing, setSyncing] = React.useState(false)
  const [syncMsg, setSyncMsg] = React.useState('')
+ const lastSync: any = a.data?.iikoLastSync
  const items: Item[] = a.data?.items || []
  const cats: Cat[] = a.data?.cats || []
 
@@ -66,6 +67,11 @@ function Body() {
  <input value={q} onChange={e => setQ(e.target.value)} placeholder={t.aSearchI}
  className="w-full bg-[var(--panel)] border border-navy-line rounded-2xl py-2.5 px-4 text-[13.5px] font-medium outline-none focus:border-[var(--btn)] placeholder:text-[var(--ink3)]" />
  </div>
+ {lastSync && lastSync.ok === false && (
+  <div className="mx-4 mt-3 rounded-2xl border border-amber-400/60 bg-amber-100 px-4 py-3 text-[12px] font-semibold text-amber-900">
+   {'\u26a0\ufe0f iiko bilan aloqa yo\'q (' + new Date(lastSync.at).toLocaleString('ru-RU') + '). Menyu eski ma\'lumotlarni ko\'rsatmoqda.'}
+  </div>
+ )}
  {syncMsg && <div className="mt-1 text-[11px] text-[var(--mut)] px-1">{syncMsg}</div>}
  {!q.trim() && (
  <div className="flex gap-2 px-4 mt-3 overflow-x-auto no-scrollbar">

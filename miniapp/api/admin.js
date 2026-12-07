@@ -217,7 +217,7 @@ export default async (req, res) => {
     const action = str(req.query.action || 'orders', 20);
     try {
       if (action === 'bootstrap') {
-        const [o, st, catsR, itemsR, promosR, riskR] = await Promise.all([
+        const [o, st, catsR, itemsR, promosR, riskR, syncR] = await Promise.all([
           P.query(`SELECT id, created_at, name, phone, address, branch, delivery_type, payment, total, status, status_note,
                           items, note, delivery_time, promo_code, discount, iiko_order_id, iiko_error,
                           delivery_provider, delivery_status, delivery_fee, delivery_data, payment_status, payment_url,
@@ -228,6 +228,7 @@ export default async (req, res) => {
           P.query(`SELECT * FROM menu_items m WHERE NOT (m.cat = 'iiko-other' AND NOT EXISTS (SELECT 1 FROM menu_categories c WHERE c.slug = m.cat)) ORDER BY sort, cat`),
           P.query(`SELECT code, percent, active FROM promos ORDER BY code`),
           P.query(`SELECT phone, count(*)::int AS cancels FROM orders WHERE status = 'cancelled' GROUP BY phone`),
+          P.query(`SELECT value FROM settings WHERE key = 'iiko_last_sync'`),
         ]);
         return res.status(200).json({
           ok: true,
@@ -237,6 +238,7 @@ export default async (req, res) => {
           items: itemsR.rows,
           promos: promosR.rows,
           risk: Object.fromEntries(riskR.rows.map(r => [r.phone, r.cancels])),
+          iikoLastSync: (() => { try { return JSON.parse(syncR.rows[0]?.value || 'null'); } catch { return null; } })(),
         });
       }
       if (action === 'orders') {
