@@ -3,6 +3,7 @@ import Modal from './Modal'
 import { useStore, type PickupSel, type MyOrder, type Branch } from '../lib/store'
 import { API_BASE } from '../lib/api'
 import { requestLocation, haptic, hasNativeBack } from '../lib/tg'
+import { WheelDrum } from './TimeWheel'
 import MapPicker from './MapPicker'
 import { IcLocate, IcPin, IcCheck, IcStore, IcChevL, IcChevR, IcTruck, IcClock, IcInfo } from './ui'
 import { fmt } from '../lib/money'
@@ -481,7 +482,26 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
   }, [open])
 
   const days = Array.from({ length: Math.max(1, effCfg.days_ahead || 6) + 1 }, (_, i) => addDaysYmd(ymdOf(new Date()), i))
-  const slotInfo = date ? slotsFor(date, { slot_minutes: effCfg.slot_minutes || 30, prep_minutes: effCfg.prep_minutes || 0 }) : null
+  const eff = { slot_minutes: effCfg.slot_minutes || 30, prep_minutes: effCfg.prep_minutes || 0 }
+  /* Tanlangan kunning bo'sh vaqtlari: g'ildirak FAQAT shulardan iborat,
+     shuning uchun yopiq vaqtni tanlab olish mumkin emas. */
+  const slots = React.useMemo(() => (date ? slotsFor(date, eff).slots : []), [date, eff.slot_minutes, eff.prep_minutes])
+  const hours = React.useMemo(() => Array.from(new Set(slots.map(s => s.slice(0, 2)))), [slots])
+  const hour = (time || '').slice(0, 2) || hours[0] || ''
+  const minutes = React.useMemo(() => slots.filter(s => s.slice(0, 2) === hour).map(s => s.slice(3, 5)), [slots, hour])
+  const minute = (time || '').slice(3, 5) || minutes[0] || ''
+  /* Kun tanlansa: shu kunning birinchi bo'sh vaqti darhol tanlanadi */
+  const setDay = (d: string) => {
+    setDate(d)
+    const s = slotsFor(d, eff).slots
+    setTime(s.length ? s[0] : null)
+  }
+  const onHour = (h: string) => {
+    if (h === hour) return
+    const mins = slots.filter(s => s.slice(0, 2) === h).map(s => s.slice(3, 5))
+    setTime(`${h}:${mins[0]}`)
+  }
+  const onMinute = (m: string) => setTime(`${hour}:${m}`)
 
   function confirm() {
     if (!branch) return
@@ -566,7 +586,7 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
                   {cfg?.prep_minutes ? t.pickPrepIn.replace('{n}', String(cfg.prep_minutes)) : t.pickPrepUnknown}
                 </span>
               </button>
-              <button onClick={() => { setAsap(false); setSchedOpen(true); if (!date) { const eff = { slot_minutes: effCfg.slot_minutes || 30, prep_minutes: effCfg.prep_minutes || 0 }; for (const d of days) { if (slotsFor(d, eff).slots.length) { setDate(d); break } } } }}
+              <button onClick={() => { setAsap(false); setSchedOpen(true); if (!date) { for (const d of days) { if (slotsFor(d, eff).slots.length) { setDay(d); break } } } }}
                 className={'press focus-ring px-3 py-3.5 rounded-2xl border text-left transition-colors active:scale-[.99] '
                   + (!asap && cfg ? 'bg-[var(--acc-soft10)] border-[var(--acc)]' : 'bg-[var(--panel)] border-[var(--line2)] hover:border-[var(--acc-line50)]')}>
                 <span className={'flex items-center gap-2 ' + (!asap && cfg ? 'text-[var(--acc)]' : 'text-[var(--ink)]')}><IcClock s={16} /> <span className="text-[14.5px] font-extrabold">{t.pickChooseTime}</span></span>
@@ -584,34 +604,23 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
                     const isTom = d === addDaysYmd(ymdOf(new Date()), 1)
                     const label = isToday ? t.pickToday : isTom ? t.pickTomorrow : `${(t as any)['dow' + dowOf(d)]} · ${d.slice(8, 10)}.${d.slice(5, 7)}`
                     return (
-                      <button key={d} onClick={() => { setDate(d); setTime(null) }}
+                      <button key={d} onClick={() => { setDay(d); haptic('light') }}
                         className={chipBase + (date === d ? chipOn : chipOff) + ' shrink-0'}>
                         {label}
                       </button>
                     )
                   })}
                 </div>
-                {date && slotInfo && (
-                  slotInfo.slots.length === 0 ? (
-                    <div className="text-[13.5px] font-semibold text-[var(--mut2)] px-1 py-1.5">{t.slotNone}</div>
-                  ) : (
-                    <div className="space-y-3">
-                      {slotGroups(slotInfo.slots).map(g => (
-                        <div key={g.key}>
-                          <div className="text-[11.5px] font-extrabold uppercase tracking-wide text-[var(--mut2)] mb-1.5 px-0.5">{(t as any)[g.key]}</div>
-                          <div className="grid grid-cols-4 gap-2">
-                            {g.slots.map(s => (
-                              <button key={s} onClick={() => setTime(s)}
-                                className={chipBase + (time === s ? chipOn : chipOff) + ' text-center'}>
-                                {s}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )
-                )}
+                {date && (slots.length === 0 ? (
+                  <div className="text-[13.5px] font-semibold text-[var(--mut2)] px-1 py-1.5">{t.slotNone}</div>
+                ) : (
+                  /* iOS budilnik uslubidagi g'ildirak: soat + daqiqa.
+                     Faqat bo'sh vaqtlar aylanadi; markazda tanlangan qator. */
+                  <div className="mt-2 flex items-stretch justify-center gap-2">
+                    <WheelDrum items={hours} value={hour} onChange={onHour} ariaLabel="Soat" />
+                    <WheelDrum items={minutes} value={minute} onChange={onMinute} ariaLabel="Daqiqa" />
+                  </div>
+                ))}
               </div>
             )}
           </div>

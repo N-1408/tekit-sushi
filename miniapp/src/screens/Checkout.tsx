@@ -1,6 +1,6 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useStore, pName } from '../lib/store'
+import { useStore, pName, type Branch } from '../lib/store'
 import { API_BASE, custAddresses, custAddressDel, type CustAddr } from '../lib/api'
 import { fmt } from '../lib/money'
 import { haptic } from '../lib/tg'
@@ -8,7 +8,7 @@ import { TopBar, BigButton, IcTruck, IcCheck, IcPin, IcStore, IcChevR, IcCash, I
 import OtpModal from '../components/OtpModal'
 import MapPicker from '../components/MapPicker'
 import { LoadingScreen } from '../components/status'
-import { PickupModal, pickupSummary, branchLabel } from '../components/Fulfillment'
+import { PickupModal, MapLinksModal, pickupSummary, branchLabel } from '../components/Fulfillment'
 
 const Line = ({ label, children }: any) => <div><div className="text-[13px] font-bold text-[var(--mut2)] mb-1.5">{label}</div>{children}</div>
 
@@ -37,9 +37,12 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
      avtomatik ravishda Buyurtmalar sahifasiga o'tadi. */
   React.useEffect(() => {
     if (!done) return
+    /* Olib ketishda avtomatik o'tish YO'Q: filial lokatsiyasini ko'rishga
+       vaqt beriladi, "Buyurtmalar" tugmasi o'zi olib boradi. */
+    if (mode === 'pickup') return
     const tm = setTimeout(() => { if (panel && onDone) onDone(); else nav('/orders') }, 2000)
     return () => clearTimeout(tm)
-  }, [done, panel, onDone, nav])
+  }, [done, panel, onDone, nav, mode])
   const [promoCode, setPromoCode] = React.useState('')
   const [promoPct, setPromoPct] = React.useState(0)
   const [promoMsg, setPromoMsg] = React.useState('')
@@ -47,6 +50,10 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
   const [sugs, setSugs] = React.useState<{ label: string; lat: number; lon: number }[]>([])
   const [mapOpen, setMapOpen] = React.useState(false)
   const [pickOpen, setPickOpen] = React.useState(false)
+  const [mapB, setMapB] = React.useState<Branch | null>(null)
+  /* Olib ketish buyurtmasi: muvaffaqiyat ekranida filial lokatsiyasi ko'rsatiladi */
+  const isPick = mode === 'pickup' && !!pickup?.branch
+  const pickupBranch = isPick ? (ff.branches.find(b => b.id === pickup!.branch) || null) : null
   const sugT = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const [locBusy, setLocBusy] = React.useState(false)
   const [locMsg, setLocMsg] = React.useState('')
@@ -244,7 +251,20 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
           <h2 className="mt-4 text-[20px] font-extrabold">{t.orderPlaced}</h2>
           <p className="mt-1.5 text-[13.5px] text-[var(--mut2)] font-medium">{t.orderPlacedSub}</p>
           <div className="mt-4 inline-block bg-[var(--panel)] border border-navy-line rounded-xl px-4 py-2.5 text-[14px] font-extrabold">#{done.oid}</div>
+          {pickupBranch && (
+            <button onClick={() => { haptic('light'); setMapB(pickupBranch) }}
+              className="press focus-ring mt-4 flex w-full items-center gap-3.5 px-4 py-4 rounded-2xl bg-[var(--panel)] border border-[var(--line2)] text-left active:scale-[.99] transition-colors">
+              <span className="w-11 h-11 rounded-xl bg-[var(--acc-soft15)] text-[var(--acc)] grid place-items-center shrink-0"><IcStore s={19} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="text-[11.5px] font-extrabold uppercase tracking-wide text-[var(--mut2)] block">{t.pickBranch}</span>
+                <span className="text-[15px] font-extrabold text-[var(--ink)] leading-tight block">{(pickupBranch.name as any)[lang] || pickupBranch.name.uz}</span>
+                {pickupBranch.address && <span className="text-[12.5px] font-semibold text-[var(--mut2)] mt-0.5 block">{pickupBranch.address}</span>}
+                <span className="text-[12.5px] font-extrabold text-[var(--acc)] mt-1.5 flex items-center gap-1.5"><IcPin s={14} /> {t.mapOpen}</span>
+              </span>
+            </button>
+          )}
           <div className="mt-6"><BigButton onClick={() => { if (panel && onDone) onDone(); else nav('/orders') }}>{t.tabOrders}</BigButton></div>
+          <MapLinksModal branch={mapB} onClose={() => setMapB(null)} />
         </div>
       ) : (
         <>
