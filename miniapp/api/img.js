@@ -1,6 +1,6 @@
 import { getPool } from './_db.js';
 import { cors } from './_verify.js';
-import sharp from 'sharp';
+import { ensureThumb } from './_thumbs.js';
 
 // Ikkilamchi jadval: menyu rasmlarining original manzillari (t_ kalitlari).
 let ensuredSrc;
@@ -25,7 +25,8 @@ async function ensureSchema() {
 
 function serve(res, row) {
   res.setHeader('Content-Type', row.mime || 'image/jpeg');
-  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  /* s-maxage: Vercel CDN ham keshlaydi -> takroriy ko'rishlar funksiyasiz, bir zarda. */
+  res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
   return res.status(200).send(Buffer.from(row.data));
 }
 
@@ -53,25 +54,7 @@ export default async function handler(req, res) {
     if (c.rowCount) return serve(res, c.rows[0]);
     // Birinchi ko'rish: originalni bir marta yuklab, 640px webp qilib keshlaymiz.
     try {
-      const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 12000);
-      let up;
-      try {
-        up = await fetch(url, { signal: ac.signal, headers: { 'User-Agent': 'Mozilla/5.0' } });
-      } finally {
-        clearTimeout(timer);
-      }
-      if (!up.ok) throw new Error('upstream ' + up.status);
-      const buf = Buffer.from(await up.arrayBuffer());
-      const webp = await sharp(buf).rotate()
-        .resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 80 })
-        .toBuffer();
-      await pool.query(
-        `INSERT INTO menu_imgs (id, mime, data) VALUES ($1, $2, $3)
-         ON CONFLICT (id) DO UPDATE SET mime = EXCLUDED.mime, data = EXCLUDED.data, created_at = now()`,
-        [id, 'image/webp', webp]);
-      return serve(res, { mime: 'image/webp', data: webp });
+      return serve(res, await ensureThumb(pool, id, url));
     } catch (e) {
       console.error('thumb gen error', e && e.message);
       // Kichraytirish imkonsiz bo'lsa originalga yo'naltiramiz: rasm baribir ko'rinadi.
