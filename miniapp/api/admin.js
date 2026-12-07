@@ -6,6 +6,7 @@ import { handleAuth } from './_auth.js';
 import { handleIikoStatus } from './_iiko-status.js';
 import { handleBotWebhook } from './_bot-webhook.js';
 import { syncMenu } from './_iiko.js';
+import { ensureCoinsSchema, onOrderDone, onOrderCancelled } from './_coins.js';
 const pwLoginEnabled = () => String(process.env.ADMIN_PASSWORD_LOGIN || '0').trim() !== '0';
 
 async function check(req, res) {
@@ -209,6 +210,7 @@ export default async (req, res) => {
   const okSchema = await ensureSchema();
   if (!okSchema) return res.status(500).json({ ok: false, error: 'DB xato' });
   const P = getPool();
+  await ensureCoinsSchema(); // coin_txs, feedback, bot_states va coin ustunlari
 
   if (req.method === 'GET') {
     if (!(await check(req, res))) return res.status(401).json({ ok: false, error: 'auth' });
@@ -218,7 +220,8 @@ export default async (req, res) => {
         const [o, st, catsR, itemsR, promosR, riskR] = await Promise.all([
           P.query(`SELECT id, created_at, name, phone, address, branch, delivery_type, payment, total, status, status_note,
                           items, note, delivery_time, promo_code, discount, iiko_order_id, iiko_error,
-                          delivery_provider, delivery_status, delivery_fee, delivery_data, payment_status, payment_url
+                          delivery_provider, delivery_status, delivery_fee, delivery_data, payment_status, payment_url,
+                          coins_used, coins_earned
                    FROM orders ORDER BY id DESC LIMIT 300`),
           buildStats(P, 7),
           P.query(`SELECT * FROM menu_categories ORDER BY sort`),
@@ -240,7 +243,8 @@ export default async (req, res) => {
         const r = await P.query(
           `SELECT id, created_at, name, phone, address, branch, delivery_type, payment, total, status, status_note,
                   items, note, delivery_time, promo_code, discount, iiko_order_id, iiko_error,
-                  delivery_provider, delivery_status, delivery_fee, delivery_data, payment_status, payment_url
+                  delivery_provider, delivery_status, delivery_fee, delivery_data, payment_status, payment_url,
+                  coins_used, coins_earned
            FROM orders ORDER BY id DESC LIMIT 300`);
         const riskR = await P.query(`SELECT phone, count(*)::int AS cancels FROM orders WHERE status = 'cancelled' GROUP BY phone`);
         return res.status(200).json({ ok: true, orders: r.rows, risk: Object.fromEntries(riskR.rows.map(r => [r.phone, r.cancels])) });
@@ -313,6 +317,37 @@ export default async (req, res) => {
       if (action === 'promos') {
         const r = await P.query(`SELECT code, percent, active FROM promos ORDER BY code`);
         return res.status(200).json({ ok: true, promos: r.rows });
+      }
+      if (action === 'feedback') {
+        const fb = await P.query(
+          `SELECT f.id, f.order_id, f.rating, f.comment, f.created_at, f.tg_user_id,
+                  o.name, o.phone, o.total, o.status
+           FROM feedback f LEFT JOIN orders o ON o.id = f.order_id
+           ORDER BY f.id DESC LIMIT 200`);
+        const st = await P.query(
+          `SELECT count(*)::int AS n,
+                  coalesce(round(avg(rating)::numeric, 2), 0)::float AS avg,
+                  coalesce(sum((rating = 5)::int), 0)::int AS fives,
+                  coalesce(sum((rating <= 2)::int), 0)::int AS lows
+           FROM feedback`);
+        return res.status(200).json({ ok: true, feedback: fb.rows, stats: st.rows[0] });
+      }
+      if (action === 'coins') {
+        const users = await P.query(
+          `SELECT u.tg_id, u.name, u.username, u.coins_balance,
+                  (SELECT count(*)::int FROM orders o WHERE o.tg_user_id = u.tg_id AND o.status = 'done') AS orders_done
+           FROM bot_users u WHERE u.coins_balance <> 0
+           ORDER BY u.coins_balance DESC LIMIT 300`);
+        const txs = await P.query(
+          `SELECT t.id, t.tg_user_id, t.order_id, t.amount, t.kind, t.balance_after, t.note, t.created_at, u.name
+           FROM coin_txs t LEFT JOIN bot_users u ON u.tg_id = t.tg_user_id
+           ORDER BY t.id DESC LIMIT 120`);
+        const st = await P.query(
+          `SELECT coalesce(sum(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0)::bigint AS earned,
+                  coalesce(sum(CASE WHEN amount < 0 THEN -amount ELSE 0 END), 0)::bigint AS spent
+           FROM coin_txs`);
+        const out = await P.query('SELECT coalesce(sum(coins_balance), 0)::bigint AS outstanding FROM bot_users');
+        return res.status(200).json({ ok: true, users: users.rows, txs: txs.rows, stats: { ...st.rows[0], outstanding: out.rows[0]?.outstanding || 0 } });
       }
       return res.status(400).json({ ok: false, error: 'action' });
     } catch (e) {
@@ -397,11 +432,19 @@ export default async (req, res) => {
           const msgs = {
             confirmed: `<b>Buyurtma #${id} tasdiqlandi</b> \u2764\uFE0F\nSushichimiz ishga tushdi, taxminan 45-60 daqiqada yetib boradi.`,
             delivering: `<b>Buyurtma #${id} yo\u02bblda</b> \ud83d\ude9a\nKuryer yetib borishiga oz qoldi.`,
-            done: `<b>Buyurtma #${id} yetkazildi</b> \ud83c\udf63\nBuhor oling! Fikr-mulohazangizni kutamiz.`,
+            /* 'done' xabari onOrderDone ichida yuboriladi: yetkazildi + coin
+               qo'shildi + baholash so'rovi bitta xabarda (faqat bir marta). */
+            done: null,
             cancelled: note ? `Buyurtma #${id} bekor qilindi. Sabab: ${note}` : `Buyurtma #${id} bekor qilindi.`,
           };
           if (u?.tg_user_id && msgs[st]) void notifyUser(u.tg_user_id, msgs[st]).catch(() => {});
         } catch (ne) { console.error('notify', ne?.message); }
+        // Coinlar va fikr-mulohaza: done — coin yig'ish + baholash so'rovi,
+        // cancelled — ishlatilgan coinlarni qaytarish (har biri bir marta bajariladi).
+        try {
+          if (st === 'done') void onOrderDone(P, id);
+          if (st === 'cancelled') void onOrderCancelled(P, id);
+        } catch (ce) { console.error('order lifecycle', ce?.message); }
         return res.status(200).json({ ok: true, order: r.rows[0] });
       }
 
@@ -536,6 +579,31 @@ export default async (req, res) => {
         const r = await P.query('DELETE FROM promos WHERE code = $1 RETURNING code', [code]);
         if (!r.rows.length) return res.status(404).json({ ok: false, error: 'topilmadi' });
         return res.status(200).json({ ok: true });
+      }
+
+      // ---- coinlar: admin qo'l bilan berish/yechish ----
+      if (act === 'coins_adjust') {
+        const tgId = String(b.tg_id || '').replace(/\D/g, '').slice(0, 15);
+        const amount = Math.round(num(b.amount, 0));
+        if (!tgId || !amount || Math.abs(amount) > 1000000)
+          return res.status(400).json({ ok: false, error: "tg_id yoki summa noto'g'ri" });
+        const note = b.note ? str(b.note, 200) : null;
+        const c = await P.connect();
+        try {
+          await c.query('BEGIN');
+          await c.query('INSERT INTO bot_users (tg_id, coins_balance) VALUES ($1, 0) ON CONFLICT (tg_id) DO NOTHING', [tgId]);
+          const r = await c.query('UPDATE bot_users SET coins_balance = coins_balance + $2 WHERE tg_id = $1 RETURNING coins_balance', [tgId, amount]);
+          if (!r.rows.length) throw new Error('user missing');
+          await c.query(
+            `INSERT INTO coin_txs (tg_user_id, amount, kind, balance_after, note)
+             VALUES ($1, $2, 'admin', $3, $4)`,
+            [tgId, amount, Number(r.rows[0].coins_balance), note]);
+          await c.query('COMMIT');
+          return res.status(200).json({ ok: true, balance: Number(r.rows[0].coins_balance) });
+        } catch (e) {
+          await c.query('ROLLBACK').catch(() => {});
+          throw e;
+        } finally { c.release(); }
       }
 
       return res.status(400).json({ ok: false, error: 'action' });

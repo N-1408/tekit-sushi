@@ -1,4 +1,5 @@
 import { getPool } from './_db.js';
+import { ensureCoinsSchema, setFeedbackState, clearFeedbackState, getFeedbackState } from './_coins.js';
 import { safeEqual } from './_verify.js';
 const TOKEN = process.env.BOT_TOKEN || '';
 const WEBAPP_URL = process.env.WEBAPP_URL || 'https://tekit-sushi-miniapp.vercel.app/';
@@ -28,6 +29,12 @@ const T = {
     delAsk3: "⚠️ Oxirgi ogohlantirish: bundan keyin hisobingizni tiklab bo'lmaydi. Rosdan o'chirasizmi?",
     delBtn: "🗑 Ha, o'chirish",
     delGone: "✅ Hisobingiz o'chirildi. Qayta boshlash uchun /start yuboring.",
+    fbAskComment: 'Rahmat! Izoh ham yozmoqchimisiz? Fikringiz bizga juda muhim.',
+    fbWrite: 'Izoh yozish',
+    fbSkip: "O'tkazib yuborish",
+    fbCommentHint: 'Izohingizni yozing — nima yoqdi yoki nima yaxshilanishi mumkin?',
+    fbSaved: 'Fikringiz uchun katta rahmat! Keyingi buyurtmada yana kutamiz.',
+    fbAlready: 'Bu buyurtma allaqachon baholangan.',
   },
   ru: {
     hello: (n) => `👋 Здравствуйте, <b>${n}</b>!\n\nДобро пожаловать в <b>Tekit Sushi</b>!\n\nСначала выберите язык 👇`,
@@ -52,6 +59,12 @@ const T = {
     delAsk3: '⚠️ Последнее предупреждение: после этого восстановить аккаунт будет нельзя. Удаляем?',
     delBtn: '🗑 Да, удалить',
     delGone: '✅ Ваш аккаунт удалён. Чтобы начать заново, отправьте /start.',
+    fbAskComment: 'Спасибо! Хотите оставить комментарий? Ваше мнение очень важно для нас.',
+    fbWrite: 'Написать отзыв',
+    fbSkip: 'Пропустить',
+    fbCommentHint: 'Напишите отзыв — что понравилось или что можно улучшить?',
+    fbSaved: 'Большое спасибо за отзыв! Ждём вас снова.',
+    fbAlready: 'Этот заказ уже оценён.',
   },
   en: {
     hello: (n) => `👋 Hello, <b>${n}</b>!\n\nWelcome to <b>Tekit Sushi</b>!\n\nFirst, pick your language 👇`,
@@ -76,6 +89,12 @@ const T = {
     delAsk3: '⚠️ Final warning: after this the account cannot be restored. Delete it?',
     delBtn: '🗑 Yes, delete',
     delGone: '✅ Your account has been deleted. Send /start to start over.',
+    fbAskComment: 'Thanks! Want to leave a comment? Your feedback means a lot to us.',
+    fbWrite: 'Write a review',
+    fbSkip: 'Skip',
+    fbCommentHint: 'Type your review — what you liked or what we can improve.',
+    fbSaved: 'Thanks a lot for your feedback! See you next time.',
+    fbAlready: 'This order has already been rated.',
   },
 };
 const t = (u) => T[u?.lang] || T.uz;
@@ -125,6 +144,9 @@ const upsertUser = async (id, name, username, fields = {}) => {
 async function handleUpdate(u) {
   if (u.message) {
     const m = u.message, from = m.from || {}, chat = m.chat || {};
+    /* Buyruq kelsa 'izoh kutilmoqda' holati bekor qilinadi (foydalanuvchi
+       boshqa narsa bilan band bo'ldi — keyingi matn izoh sifatida olinmaydi). */
+    if (m.text && m.text.startsWith('/')) void clearFeedbackState(getPool(), from.id);
     if (m.text && (m.text === '/start' || m.text.startsWith('/start '))) {
       /* Ega qarori (2026-12-08): /start faqat welcome xabar + "Menyuni ochish"
          tugmasi. Boshqa savol yo'q: til SUKRAYLIK o'zbekcha (ilovada
@@ -167,6 +189,27 @@ async function handleUpdate(u) {
       const tr = t(await getUser(from.id));
       return api('sendMessage', { chat_id: chat.id, text: tr.delAsk1,
         reply_markup: { inline_keyboard: [[{ text: tr.delBtn, callback_data: 'delacc:1' }]] } });
+    }
+    /* Fikr-mulohaza izohi: bot baholash so'rab, izoh kutyaptir bo'lsa,
+       keyingi oddiy matn xabari o'sha buyurtma izohi sifatida saqlanadi. */
+    if (m.text && !m.text.startsWith('/')) {
+      const p = getPool();
+      if (p) {
+        const st = await getFeedbackState(p, from.id);
+        if (st && st.state === 'fb_comment') {
+          const oid = Number(st.data && st.data.order_id);
+          await clearFeedbackState(p, from.id);
+          const tr = t(await getUser(from.id));
+          if (oid) {
+            try {
+              await p.query(
+                'UPDATE feedback SET comment = $2 WHERE order_id = $1 AND tg_user_id = $3 AND comment IS NULL',
+                [oid, String(m.text).trim().slice(0, 500), from.id]);
+            } catch (fe) { console.error('feedback comment', fe?.message); }
+            return api('sendMessage', { chat_id: chat.id, text: tr.fbSaved });
+          }
+        }
+      }
     }
     if (m.text) {
       const skips = Object.values(T).map((l) => l.skip);
@@ -254,6 +297,41 @@ async function handleUpdate(u) {
       }
       try { await api('editMessageText', { chat_id: chat.id, message_id: cq.message?.message_id, text: tr.delGone }); } catch {}
       return;
+    }
+    /* Fikr-mulohaza: yulduzcha baholash (1-5), keyin izoh so'raladi.
+       Har buyurtmaga bir marta: feedback.order_id UNIQUE qo'riqlaydi. */
+    const fbRate = data.match(/^fb:rate:(\d+):([1-5])$/);
+    if (fbRate) {
+      const oid = Number(fbRate[1]), n = Number(fbRate[2]);
+      const p = getPool();
+      const tr = t(await getUser(from.id));
+      if (!p) return;
+      try { await ensureCoinsSchema(); } catch {}
+      const own = await p.query('SELECT 1 FROM orders WHERE id = $1 AND tg_user_id = $2', [oid, from.id]);
+      if (!own.rows.length) return;
+      try { await api('editMessageReplyMarkup', { chat_id: chat.id, message_id: cq.message && cq.message.message_id }); } catch {}
+      const ins = await p.query(
+        'INSERT INTO feedback (order_id, tg_user_id, rating) VALUES ($1, $2, $3) ON CONFLICT (order_id) DO NOTHING RETURNING id',
+        [oid, from.id, n]);
+      if (!ins.rows.length) return api('sendMessage', { chat_id: chat.id, text: tr.fbAlready });
+      return api('sendMessage', {
+        chat_id: chat.id, text: tr.fbAskComment,
+        reply_markup: { inline_keyboard: [[
+          { text: tr.fbWrite, callback_data: `fb:write:${oid}` },
+          { text: tr.fbSkip, callback_data: `fb:skip:${oid}` },
+        ]] },
+      });
+    }
+    const fbStep = data.match(/^fb:(write|skip):(\d+)$/);
+    if (fbStep) {
+      const p = getPool();
+      const tr = t(await getUser(from.id));
+      if (fbStep[1] === 'write') {
+        if (p) await setFeedbackState(p, from.id, 'fb_comment', { order_id: Number(fbStep[2]) });
+        return api('sendMessage', { chat_id: chat.id, text: tr.fbCommentHint });
+      }
+      if (p) void clearFeedbackState(p, from.id);
+      return api('sendMessage', { chat_id: chat.id, text: tr.fbSaved });
     }
     if (data === 'skip') {
       const tr = t(await getUser(from.id));

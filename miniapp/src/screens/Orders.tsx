@@ -123,9 +123,15 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
         </div>
         <div className="h-px bg-navy-line my-3" />
         <div className="flex justify-between items-center">
-          <span className="text-[11.5px] font-semibold text-[var(--mut2)]">{o.items.length} {itemsWord(o.items.length, t)}</span>
-          <span className="text-[16px] font-extrabold">{fmt(o.sum)} UZS</span>
+          <span className="text-[11.5px] font-semibold text-[var(--mut2)]">
+            {o.items.length} {itemsWord(o.items.length, t)}
+            {o.coinsUsed ? ` · −${fmt(o.coinsUsed)} coin` : ''}
+          </span>
+          <span className="text-[16px] font-extrabold">{fmt(o.sum - (o.coinsUsed || 0))} UZS</span>
         </div>
+        {o.coinsEarned && o.status === 'done' && (
+          <div className="mt-1 text-right text-[11.5px] font-bold text-emerald-600">+{fmt(o.coinsEarned)} {t.ordCoinsEarned}</div>
+        )}
       </div>
     )
   }
@@ -155,9 +161,15 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
       </div>
       <div className="h-px bg-navy-line my-3" />
       <div className="flex justify-between items-center">
-        <span className="text-[11.5px] font-semibold text-[var(--mut2)]">{o.items.length} {itemsWord(o.items.length, t)}</span>
-        <span className="text-[16px] font-extrabold">{fmt(o.sum)} UZS</span>
+        <span className="text-[11.5px] font-semibold text-[var(--mut2)]">
+          {o.items.length} {itemsWord(o.items.length, t)}
+          {o.coinsUsed ? ` · −${fmt(o.coinsUsed)} coin` : ''}
+        </span>
+        <span className="text-[16px] font-extrabold">{fmt(o.sum - (o.coinsUsed || 0))} UZS</span>
       </div>
+      {o.coinsEarned && o.status === 'done' && (
+        <div className="mt-1 text-right text-[11.5px] font-bold text-emerald-600">+{fmt(o.coinsEarned)} {t.ordCoinsEarned}</div>
+      )}
     </div>
   )
 

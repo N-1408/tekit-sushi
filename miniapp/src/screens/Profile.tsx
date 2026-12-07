@@ -4,6 +4,7 @@ import { useStore, type Branch } from '../lib/store'
 import LoginModal from '../components/LoginModal'
 import { custLogout } from '../lib/api'
 import { TGA, haptic } from '../lib/tg'
+import { fmt } from '../lib/money'
 import { MapLinksModal } from '../components/Fulfillment'
 import { TopBar, IcPin, Sheet, IcClock, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ModeSwitcher, ThemeToggle, LangPicker, BrandLogo } from '../components/ui'
 import MapPicker from '../components/MapPicker'
@@ -16,7 +17,8 @@ const ROW_ICON: Record<string, React.ReactNode> = {
 }
 
 export default function Profile({ variant = 'page', onHistory }: { variant?: 'page' | 'panel'; onHistory?: () => void }) {
-  const { t, lang, myOrders, favs, role, user, openOb, ff, cust, setCust, saveUser, showToast } = useStore()
+  const { t, lang, myOrders, favs, role, user, openOb, ff, cust, setCust, saveUser, showToast, coins } = useStore()
+  const kindLabel = (k: string) => (t as any)['coinsKind_' + k] || k
   const nav = useNavigate()
   const [sheet, setSheet] = React.useState<null | 'branches' | 'contacts' | 'delivery' | 'about'>(null)
   const [mapFor, setMapFor] = React.useState<Branch | null>(null)
@@ -109,6 +111,34 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
             {user ? t.obEdit : t.obReg}
           </button>
         </div>
+        {/* Coinlar: har bajarilgan buyurtmadan 1,5% yig'iladi (1 coin = 1 so'm),
+            balans 20 000 dan oshsa buyurtmada ishlatiladi. */}
+        {coins && (coins.balance > 0 || coins.history.length > 0) && (
+          <div className="bg-navy-soft rounded-[18px] px-4 py-3.5 mb-2.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[11.5px] font-bold text-[var(--mut2)] uppercase tracking-wide">{t.coins}</div>
+                <div className="text-[20px] font-extrabold leading-tight">{fmt(coins.balance)} <span className="text-[13px] font-bold text-[var(--mut2)]">coin</span></div>
+              </div>
+              <div className="w-9 h-9 rounded-full bg-navy text-white grid place-items-center" aria-hidden>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6.5v11M9 9c0-1.4 1.3-2.5 3-2.5s3 1.1 3 2.5c0 2.7-6 1.8-6 4.5 0 1.4 1.3 2.5 3 2.5s3-1.1 3-2.5"/></svg>
+              </div>
+            </div>
+            <div className="mt-1.5 text-[12px] font-semibold text-[var(--mut2)]">{coins.can_spend ? t.coinsHint : `${t.coinsLockedHint} · ${t.coinsBalanceLabel}: ${fmt(coins.balance)} coin`}</div>
+            {coins.history.length > 0 && (
+              <div className="mt-3 space-y-2 border-t border-navy-line pt-2.5">
+                {coins.history.slice(0, 4).map((h, i) => (
+                  <div key={i} className="flex items-center justify-between text-[12.5px]">
+                    <span className="font-semibold text-[var(--mut2)]">
+                      {h.order_id ? `#${h.order_id} · ` : ''}{kindLabel(h.kind)}
+                    </span>
+                    <span className={`font-extrabold ${h.amount >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>{h.amount >= 0 ? '+' : '−'}{fmt(Math.abs(h.amount))}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {/* Headerdan bu yerga ko'chirildi: rejim, til va tema boshqaruvi */}
         <div className="mt-2.5">
           <ModeSwitcher />

@@ -16,6 +16,8 @@ import AdminMenu from './screens/admin/AdminMenu'
 import AdminCats from './screens/admin/AdminCats'
 import AdminItemForm from './screens/admin/AdminItemForm'
 import AdminPromos from './screens/admin/AdminPromos'
+import AdminFeedback from './screens/admin/AdminFeedback'
+import AdminCoins from './screens/admin/AdminCoins'
 import { AdminShell, AdminGate } from './screens/admin/common'
 import { TabBar, ProductSheet, FloatingCart, ScrollTop, GiftProgress, useIsWide, useCartPanelOpen, setCartPanelOpen, useOrdersPanelOpen, setOrdersPanelOpen, useProfilePanelOpen, setProfilePanelOpen, IcX, IcChevL } from './components/ui'
 import Onboarding from './screens/Onboarding'
@@ -244,6 +246,8 @@ export default function App() {
         <Route path="/admin/customers" element={<AdminShell><AdminCustomers /></AdminShell>} />
         <Route path="/admin/access" element={<AdminShell><AdminAccess /></AdminShell>} />
         <Route path="/admin/promos" element={<AdminShell><AdminPromos /></AdminShell>} />
+        <Route path="/admin/fikrlar" element={<AdminShell><AdminFeedback /></AdminShell>} />
+        <Route path="/admin/coins" element={<AdminShell><AdminCoins /></AdminShell>} />
       </Routes>
       </div>
       {!isAdmin && booting && <LoadingScreen />}

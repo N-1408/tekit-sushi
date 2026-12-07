@@ -37,7 +37,11 @@ export default function History({ variant = 'page', onBack }: { variant?: 'page'
                   {new Date(o.at).toLocaleDateString()} · {o.items.map(i => i.title).slice(0, 2).join(', ')}{o.items.length > 2 ? ` +${o.items.length - 2}` : ''}
                 </div>
               </div>
-              <span className="text-[13.5px] font-extrabold whitespace-nowrap">{fmt(o.sum)}</span>
+              <div className="text-right shrink-0">
+                <span className="text-[13.5px] font-extrabold whitespace-nowrap">{fmt(o.sum - (o.coinsUsed || 0))}</span>
+                {o.coinsUsed ? <div className="text-[10.5px] font-bold text-[var(--mut2)]">−{fmt(o.coinsUsed)} coin</div> : null}
+                {o.coinsEarned && o.status === 'done' ? <div className="text-[10.5px] font-bold text-emerald-600">+{fmt(o.coinsEarned)} {t.ordCoinsEarned}</div> : null}
+              </div>
             </div>
           ))}
         </div>

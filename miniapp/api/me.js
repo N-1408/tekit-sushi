@@ -7,6 +7,7 @@
 // Mijoz autentifikatsiyasi: telefon + SMS OTP; sessiya cookie (brauzer yopilganda tugaydi, yangi sessiyada OTP qayta so'raladi).
 // SMS_PROVIDER=mock rejimida kod javobda qaytadi (dev_code) — test uchun.
 import { getPool } from './_db.js';
+import { ensureCoinsSchema, COIN_MIN_BALANCE } from './_coins.js';
 import { tgUserFrom, cors, rateLimit, failGuard, recordFail } from './_verify.js';
 import { sendSms } from './_sms.js';
 import {
@@ -254,7 +255,23 @@ export default async (req, res) => {
     }
     /* "mavjud" = ishlatiladigan profil bor (telefon yoki manzil); aks holda onboarding */
     const exists = !!(phone || addr);
-    return res.status(200).json({ ok: true, exists, role: row?.role || null, user: { name, phone, addr, lat, lon } });
+    /* Coin balansi (faqat Telegram sessiyasida): har buyurtmadan 1,5% yig'iladi,
+       20 000 dan oshsa buyurtmada ishlatiladi. */
+    let coins = null;
+    try {
+      if (await ensureCoinsSchema()) {
+        const cb = await p.query('SELECT coins_balance FROM bot_users WHERE tg_id = $1', [id]);
+        const bal = Number(cb.rows[0]?.coins_balance || 0);
+        const hist = await p.query(
+          `SELECT amount, kind, order_id, created_at FROM coin_txs WHERE tg_user_id = $1 ORDER BY id DESC LIMIT 10`,
+          [id]);
+        coins = {
+          balance: bal, can_spend: bal >= COIN_MIN_BALANCE,
+          history: hist.rows.map((x) => ({ amount: Number(x.amount), kind: x.kind, order_id: x.order_id, at: x.created_at })),
+        };
+      }
+    } catch (ce) { console.error('me coins', ce?.message); }
+    return res.status(200).json({ ok: true, exists, role: row?.role || null, user: { name, phone, addr, lat, lon }, coins });
   } catch (e) {
     console.error('me error', e?.message);
     return res.status(500).json({ ok: false });

@@ -89,7 +89,13 @@ export type MyOrder = {
   branch?: string | null; when?: string | null  // olib ketish: filial + 'YYYY-MM-DD HH:MM'
   fee?: number | null; discount?: number | null  // yetkazib berish narxi / chegirma
   payStatus?: string | null
+  coinsUsed?: number | null; coinsEarned?: number | null  // coinlar (1 coin = 1 so'm)
 }
+
+/* Coinlar: balans /api/me dan keladi (Telegram sessiyasida).
+   1,5% har buyurtmadan yig'iladi, 20 000 dan oshsa ishlatiladi. */
+export type CoinTx = { amount: number; kind: string; order_id?: number | null; at?: string }
+export type CoinsState = { balance: number; can_spend: boolean; history: CoinTx[] }
 
 export type User = { tg_id?: number; name: string; phone: string; addr: string; lat?: number; lon?: number }
 
@@ -146,6 +152,9 @@ export type Store = {
   setPickup: (p: PickupSel | null) => void
   deliveryCfg: { fee: number; threshold: number }
   ff: FF
+  coins: CoinsState | null
+  setCoins: (c: CoinsState | null) => void
+  refreshCoins: () => void
 }
 
 const Ctx = createContext<Store>(null as any)
@@ -200,6 +209,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   /* Mijoz: telefon OTP orqali tasdiqlangan (cookie serverda). Yo'q bo'lsa
      checkoutda bir marta so'raladi. */
   const [cust, setCust] = useState<Cust | null>(null)
+  /* Coin balansi: /api/me javobidan (faqat Telegram sessiyasida qaytadi). */
+  const [coins, setCoins] = useState<CoinsState | null>(null)
   useEffect(() => { let dead = false; custMe().then(c => { if (!dead) setCust(c) }).catch(() => {}); return () => { dead = true } }, [])
   const [ob, setOb] = useState(false)
   /* Tema holati kontekstdan chiqarildi (tg.ts moduli). Sabab: theme
@@ -287,6 +298,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } catch {}
     return merged
   }), [])
+  const refreshCoins = useCallback(() => {
+    if (!TGA?.initData || !tgUser()) return
+    fetch('/api/me', { headers: { 'X-Init-Data': TGA.initData } })
+      .then(r => r.ok ? r.json() : null)
+      .then((j: any) => {
+        if (!j?.ok || !j.coins) return
+        setCoins({ balance: Number(j.coins.balance) || 0, can_spend: !!j.coins.can_spend, history: Array.isArray(j.coins.history) ? j.coins.history : [] })
+      }).catch(() => {})
+  }, [])
+
   const refreshOrders = useCallback(() => {
     const u = tgUser()
     if (!u) { setOrdersLoaded(true); return }
@@ -302,6 +323,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         fee: o.delivery_fee != null ? Number(o.delivery_fee) : null,
         discount: o.discount != null ? Number(o.discount) : null,
         payStatus: o.payment_status || null,
+        coinsUsed: o.coins_used != null ? Number(o.coins_used) : null,
+        coinsEarned: o.coins_earned != null ? Number(o.coins_earned) : null,
       }))
       setMyOrders(prev => {
         const ids = new Set(mapped.map(x => x.oid))
@@ -339,6 +362,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           } else {
             setUser(null) // serverda yo'q — onboarding ko'rsatiladi
           }
+          if (j?.coins) setCoins({ balance: Number(j.coins.balance) || 0, can_spend: !!j.coins.can_spend, history: Array.isArray(j.coins.history) ? j.coins.history : [] })
         }).catch(() => { if (!dead) { setRoleReady(true); setUserChecked(true) } })
     }
     fetch('/api/menu').then(r => r.ok ? r.json() : null).then((j: any) => {
@@ -460,8 +484,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const count = Object.values(cartMap).reduce<number>((s, v) => s + (typeof v === 'number' ? v : v.q), 0)
     const sum = lines.reduce((s, l) => s + l.q * (l.price + (l.modsPrice || 0)), 0)
     const ordersActiveCount = myOrders.filter(o => ['new', 'confirmed', 'cooking', 'delivering'].includes(o.status)).length
-    return { lang, setLang, t: T[lang] as Trans, products, cats, cart: lines, cartCount: count, cartSum: sum, add, setQty, clearCart, favs, toggleFav, toast, showToast, myOrders, ordersActiveCount, saveMyOrder, refreshOrders, sheetP, openP, closeP, role, roleReady, user, saveUser, ob, openOb, closeOb, mode, setMode, pickup, setPickup, deliveryCfg, ff, menuLoading, ordersLoaded, userChecked, netLost, menuRetrying, retryMenu, cust, setCust }
-  }, [lang, cartMap, favs, toast, myOrders, sheetP, role, roleReady, products, cats, user, ob, setLang, add, setQty, clearCart, toggleFav, showToast, saveMyOrder, refreshOrders, openP, closeP, saveUser, openOb, closeOb, mode, setMode, pickup, setPickup, deliveryCfg, ff, menuLoading, ordersLoaded, userChecked, netLost, menuRetrying, retryMenu, cust])
+    return { lang, setLang, t: T[lang] as Trans, products, cats, cart: lines, cartCount: count, cartSum: sum, add, setQty, clearCart, favs, toggleFav, toast, showToast, myOrders, ordersActiveCount, saveMyOrder, refreshOrders, sheetP, openP, closeP, role, roleReady, user, saveUser, ob, openOb, closeOb, mode, setMode, pickup, setPickup, deliveryCfg, ff, menuLoading, ordersLoaded, userChecked, netLost, menuRetrying, retryMenu, cust, setCust, coins, setCoins, refreshCoins }
+  }, [lang, cartMap, favs, toast, myOrders, sheetP, role, roleReady, products, cats, user, ob, setLang, add, setQty, clearCart, toggleFav, showToast, saveMyOrder, refreshOrders, openP, closeP, saveUser, openOb, closeOb, mode, setMode, pickup, setPickup, deliveryCfg, ff, menuLoading, ordersLoaded, userChecked, netLost, menuRetrying, retryMenu, cust, coins, refreshCoins])
 
   const navValue = useMemo<NavState>(() => ({ navOpen, setNavOpen }), [navOpen, setNavOpen])
   return (

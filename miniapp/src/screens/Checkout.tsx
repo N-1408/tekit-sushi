@@ -13,7 +13,7 @@ import { PickupModal, pickupSummary, branchLabel } from '../components/Fulfillme
 const Line = ({ label, children }: any) => <div><div className="text-[13px] font-bold text-[var(--mut2)] mb-1.5">{label}</div>{children}</div>
 
 export default function Checkout({ variant = 'page', onBack, onDone }: { variant?: 'page' | 'panel'; onBack?: () => void; onDone?: () => void }) {
-  const { t, lang, cart, myOrders, setLang, clearCart, user, saveUser, saveMyOrder, refreshOrders, mode, setMode, deliveryCfg, pickup, ff, cust, setCust } = useStore()
+  const { t, lang, cart, myOrders, setLang, clearCart, user, saveUser, saveMyOrder, refreshOrders, mode, setMode, deliveryCfg, pickup, ff, cust, setCust, coins, refreshCoins } = useStore()
   const nav = useNavigate()
   const panel = variant === 'panel'
   const sum = cart.filter(l => l.q > 0).reduce((s, l) => s + l.q * l.price, 0)
@@ -81,6 +81,13 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
   const dFee = mode === 'delivery' ? (sum >= threshold ? 0 : (quote?.fee ?? null)) : 0
   const outside = mode === 'delivery' && !!addr.trim() && quote?.coverage === 'outside'
   const grand = sum - discount + (dFee ?? 0)
+  /* Coinlar: balans 20 000 dan oshsa buyurtmada ishlatiladi (1 coin = 1 so'm).
+     Server ham balans va chegarani qayta tekshiradi — bu faqat UI old ko'rsatkichi. */
+  const coinsBal = coins?.balance || 0
+  const coinMax = Math.min(coinsBal, Math.max(0, grand))
+  const [coinUse, setCoinUse] = React.useState('')
+  const coinsUsed = coins?.can_spend ? Math.min(Math.max(0, parseInt(coinUse.replace(/\D/g, ''), 10) || 0), coinMax) : 0
+  const payable = Math.max(0, grand - coinsUsed)
   const idemRef = React.useRef<string>('')
 
   async function detectLoc() {
@@ -184,6 +191,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
           pay, payment: pay, note,
           change_amount: pay === 'cash' && changeAmt.replace(/\D/g, '') ? Number(changeAmt.replace(/\D/g, '')) : null,
           promo: promoPct > 0 ? promoCode : '',
+          coins_to_use: coinsUsed,
           address_id: mode === 'delivery' ? addrId : null,
           addr_details: mode === 'delivery' ? ad : null,
           save_address: mode === 'delivery' && !!cust,
@@ -198,6 +206,9 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
         else if (j?.error === 'when_too_soon' || j?.error === 'when_invalid' || j?.error === 'when_out_of_range') setErr(t.pickExpired)
         else if (j?.error === 'branch_invalid') setErr(t.pickNeed)
         else if (j?.error === 'unavailable_items') setErr(t.orderFail)
+        else if (j?.error === 'coins_locked') setErr(t.coinsErrLocked)
+        else if (j?.error === 'coins_exceed_balance') setErr(t.coinsErrBalance)
+        else if (j?.error === 'coins_need_telegram') setErr(t.coinsErrTg)
         else throw new Error()
       } else {
         const j = await r.json()
@@ -207,7 +218,8 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
           if (w?.openLink) w.openLink(j.pay_url)
           else window.location.href = j.pay_url
         }
-        saveMyOrder({ oid: j.order_id, at: new Date().toISOString(), status: 'new', items, sum: j.grand_total ?? grand, mode, pay, addr: mode === 'delivery' ? addr : branchLabel(t, pickup?.branch, ff.branches, lang), name, phone: '+998' + phone9(phoneD), branch: mode === 'pickup' && pickup ? pickup.branch : null, when: pickupWhen, fee: mode === 'delivery' ? dFee : 0, discount })
+        saveMyOrder({ oid: j.order_id, at: new Date().toISOString(), status: 'new', items, sum: j.grand_total ?? grand, mode, pay, addr: mode === 'delivery' ? addr : branchLabel(t, pickup?.branch, ff.branches, lang), name, phone: '+998' + phone9(phoneD), branch: mode === 'pickup' && pickup ? pickup.branch : null, when: pickupWhen, fee: mode === 'delivery' ? dFee : 0, discount, coinsUsed: typeof j.coins_used === 'number' ? j.coins_used : coinsUsed })
+        refreshCoins()
         clearCart()
         idemRef.current = ''
         setTimeout(refreshOrders, 2500)
@@ -362,6 +374,24 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
               </div>
               {promoMsg && <div className={`text-[13px] font-bold mt-1.5 ${promoPct > 0 ? 'text-emerald-600' : 'text-[var(--mut2)]'}`}>{promoMsg}</div>}
             </Line>
+            {coins && coinsBal > 0 && (
+              <Line label={t.coinsUseTitle}>
+                {coins.can_spend ? (
+                  <>
+                    <div className="flex gap-2">
+                      <input className={input + ' flex-1'} inputMode="numeric" value={coinUse}
+                        onChange={(e) => { setCoinUse(e.target.value.replace(/\D/g, '').slice(0, 7)); haptic('light') }}
+                        placeholder={t.coinsUsePh} />
+                      <button type="button" onClick={() => { setCoinUse(String(coinMax)); haptic('light') }}
+                        className="press px-5 rounded-xl bg-navy text-white text-[13px] font-bold shrink-0">{t.coinsAll}</button>
+                    </div>
+                    <div className="text-[12.5px] font-semibold text-[var(--mut2)] mt-1.5">{t.coinsBalanceLabel}: {fmt(coinsBal)} coin</div>
+                  </>
+                ) : (
+                  <div className="bg-navy-soft rounded-xl px-3 py-2.5 text-[13px] font-semibold text-[var(--acc)] leading-snug">{t.coinsLockedHint} · {t.coinsBalanceLabel}: {fmt(coinsBal)} coin</div>
+                )}
+              </Line>
+            )}
             <Line label={<label htmlFor="tk-note" className="cursor-text select-none">{t.comment}</label>}><input id="tk-note" className={input} value={note} onChange={e => setNote(e.target.value)} placeholder={mode === 'pickup' ? t.commentPhPickup : t.commentPh} /></Line>
 
           </div>
@@ -401,8 +431,9 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
                 </div>
               </>)}
               {discount > 0 && <div className="flex justify-between text-[13.5px] font-semibold text-[var(--mut2)] mt-2"><span>{t.promo} ({promoCode})</span><span className="text-emerald-600 font-bold">−{fmt(discount)} UZS</span></div>}
+              {coinsUsed > 0 && <div className="flex justify-between text-[13.5px] font-semibold text-[var(--mut2)] mt-2"><span>{t.coinsUseTitle}</span><span className="text-emerald-600 font-bold">−{fmt(coinsUsed)} coin</span></div>}
               <div className="h-px bg-navy-line my-3" />
-              <div className="flex justify-between text-[17px] font-extrabold"><span>{t.total}</span><span>{fmt(grand)} UZS</span></div>
+              <div className="flex justify-between text-[17px] font-extrabold"><span>{t.total}</span><span>{fmt(payable)} UZS</span></div>
             </div>
 
             {outside && <div className="mt-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-[13.5px] font-semibold text-[var(--ink)] leading-snug">{t.delCoverageOut}</div>}

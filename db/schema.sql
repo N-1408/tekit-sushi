@@ -138,3 +138,41 @@ CREATE TABLE IF NOT EXISTS otp_codes (
 
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id BIGINT;
 ALTER TABLE bot_users ADD COLUMN IF NOT EXISTS phone_verified_at TIMESTAMPTZ;
+
+-- ============ coinlar va fikr-mulohaza (005 migration bilan bir xil) ============
+-- Coin = buyurtma summasining 1,5% (1 coin = 1 so'm), faqat 'done' buyurtmaga.
+-- Balans 20 000 dan oshsa buyurtmada ishlatiladi, bekor qilinganda qaytadi.
+ALTER TABLE bot_users ADD COLUMN IF NOT EXISTS coins_balance int NOT NULL DEFAULT 0;
+ALTER TABLE orders  ADD COLUMN IF NOT EXISTS coins_used int NOT NULL DEFAULT 0;
+ALTER TABLE orders  ADD COLUMN IF NOT EXISTS coins_earned int NOT NULL DEFAULT 0;
+ALTER TABLE orders  ADD COLUMN IF NOT EXISTS coins_earned_at timestamptz;
+
+CREATE TABLE IF NOT EXISTS coin_txs (
+  id            BIGSERIAL PRIMARY KEY,
+  tg_user_id    BIGINT NOT NULL,
+  order_id      BIGINT,
+  amount        int NOT NULL,
+  kind          text NOT NULL,
+  balance_after int NOT NULL,
+  note          text,
+  created_at    timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS coin_txs_user_idx  ON coin_txs (tg_user_id, id DESC);
+CREATE INDEX IF NOT EXISTS coin_txs_order_idx ON coin_txs (order_id);
+
+CREATE TABLE IF NOT EXISTS feedback (
+  id         BIGSERIAL PRIMARY KEY,
+  order_id   BIGINT UNIQUE NOT NULL,
+  tg_user_id BIGINT NOT NULL,
+  rating     int NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment    text,
+  created_at timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS feedback_tg_idx ON feedback (tg_user_id);
+
+CREATE TABLE IF NOT EXISTS bot_states (
+  tg_id      BIGINT PRIMARY KEY,
+  state      text NOT NULL,
+  data       jsonb,
+  updated_at timestamptz DEFAULT now()
+);

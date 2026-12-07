@@ -329,6 +329,8 @@ const TAB_ICON: Record<string, JSX.Element> = {
   customers: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>,
   dash: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-7" /><path d="M22 20H2" /></svg>,
   access: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>,
+  fikrlar: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>,
+  coins: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 6.5v11M9 9c0-1.4 1.3-2.5 3-2.5s3 1.1 3 2.5c0 2.7-6 1.8-6 4.5 0 1.4 1.3 2.5 3 2.5s3-1.1 3-2.5" /></svg>,
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -349,6 +351,8 @@ function AdminSidebar() {
   const items = [
     { id: 'orders', to: '/admin', label: t.aTabO, icon: TAB_ICON.orders },
     { id: 'menu', to: '/admin/menu', label: t.aTabM, icon: TAB_ICON.menu },
+    { id: 'fikrlar', to: '/admin/fikrlar', label: t.aTabF, icon: TAB_ICON.fikrlar },
+    { id: 'coins', to: '/admin/coins', label: t.aTabCoins, icon: TAB_ICON.coins },
     { id: 'promos', to: '/admin/promos', label: t.aTabP, icon: TAB_ICON.promos },
     { id: 'dash', to: '/admin/dash', label: t.aTabD, icon: TAB_ICON.dash },
     { id: 'customers', to: '/admin/customers', label: t.aTabC, icon: TAB_ICON.customers },
@@ -407,7 +411,7 @@ function AdminTabBar() {
   const onIdx = tabs.findIndex(tb => on(tb.to))
   return (
     <nav className="tk-tabbar lg:hidden" aria-label="admin">
-      <div className="tk-tab-pill tk-tab-pill-6">
+      <div className="tk-tab-pill tk-tab-pill-8">
         <span className="tk-tab-ind" aria-hidden="true"
           style={{ transform: `translateX(${Math.max(onIdx, 0) * 100}%)`, opacity: onIdx < 0 ? 0 : 1 }} />
         {tabs.map(tb => {

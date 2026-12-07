@@ -1,5 +1,6 @@
 import { getPool } from './_db.js';import { cors, rateLimit, tgUserFrom } from './_verify.js';
 import { readCust } from './_customer.js';
+import { ensureCoinsSchema, spendOrderCoins, coinsBalance, COIN_MIN_BALANCE } from './_coins.js';
 import { createDelivery, quoteDelivery, cityOf, TASHKENT_RE } from './_delivery.js';
 import { createIikoOrder } from './_iiko.js';
 import { createPayment } from './_payment.js';
@@ -140,13 +141,16 @@ export default async (req, res) => {
     if (clientRef) {
       try {
         const ex = await getPool().query(
-          'SELECT id, created_at, total, delivery_fee, grand_total FROM orders WHERE client_ref = $1',
+          'SELECT id, created_at, total, delivery_fee, grand_total, coins_used FROM orders WHERE client_ref = $1',
           [clientRef]);
         if (ex.rowCount > 0) {
           const r0 = ex.rows[0];
           return res.status(200).json({
             ok: true, duplicate: true, order_id: r0.id, created_at: r0.created_at,
             total: r0.grand_total != null ? r0.grand_total : Number(r0.total) + Number(r0.delivery_fee || 0),
+            grand_total: r0.grand_total != null ? r0.grand_total : Number(r0.total) + Number(r0.delivery_fee || 0),
+            payable: r0.grand_total != null ? Math.max(0, r0.grand_total - Number(r0.coins_used || 0)) : null,
+            coins_used: Number(r0.coins_used || 0),
             delivery_fee: Number(r0.delivery_fee || 0),
           });
         }
@@ -332,6 +336,23 @@ export default async (req, res) => {
     }
     const grandTotal = finalTotal + deliveryFee;
     const pool = getPool();
+    /* Coinlar: balans 20 000 dan oshsa, buyurtma paytida summadan yechiladi.
+       Ega qarori (2026-12-08): 1,5% coin faqat bajarilgan buyurtmaga beriladi.
+       Bu yerda mijoz so'ragan miqdor balans va summa bo'yicha tekshiriladi;
+       yechish kiritishdan keyin, tranzaksiyada qayta tekshiriladi. */
+    let coinsUsed = 0;
+    const coinsWanted = Math.max(0, Math.min(500000, Math.round(Number(o.coins_to_use) || 0)));
+    if (coinsWanted > 0) {
+      if (!tgId) return res.status(422).json({ ok: false, error: 'coins_need_telegram' });
+      try {
+        await ensureCoinsSchema();
+        const bal = await coinsBalance(pool, tgId);
+        if (bal < COIN_MIN_BALANCE) return res.status(422).json({ ok: false, error: 'coins_locked' });
+        if (coinsWanted > bal) return res.status(422).json({ ok: false, error: 'coins_exceed_balance' });
+        coinsUsed = Math.min(coinsWanted, grandTotal);
+      } catch (ce) { console.error('coins check', ce?.message); }
+    }
+    let payable = Math.max(0, grandTotal - coinsUsed);
     const custId = readCust(req)?.phone || null;
     const changeAmount = o.change_amount != null ? Math.max(0, Math.round(Number(o.change_amount) || 0)) : null;
     const storedItems = cleanItems.map(i => {
@@ -405,11 +426,21 @@ export default async (req, res) => {
     // Adapterlar: to'lov va yetkazib berish (mock rejimda no-op, shartnoma kelsa ishlaydi)
     let payInfo = null;
     if (!duplicate) {
+      /* Coin yechish: to'lov va taksi chaqiruvidan OLDIN — invoys to'lanadigan
+         summa bo'yicha ochiladi. Balans tranzaksiyada qayta tekshiriladi,
+         yetmasa buyurtma coinsiz davom etadi (coinsUsed = 0). */
+      if (coinsUsed > 0) {
+        try {
+          const sp = await spendOrderCoins(pool, tgId, row.id, coinsUsed);
+          if (!sp.ok) coinsUsed = 0;
+        } catch (se) { console.error('coins spend', se?.message); coinsUsed = 0; }
+        payable = Math.max(0, grandTotal - coinsUsed);
+      }
       // Onlayn to'lov (Multicard): invoys ochiladi; taksi faqat to'lov tasdiqlanganda chaqiriladi
-      const onlinePay = o.payment === 'online' && grandTotal > 0;
+      const onlinePay = o.payment === 'online' && payable > 0;
       if (onlinePay) {
         try {
-          payInfo = await createPayment({ id: row.id, total: finalTotal, grand_total: grandTotal, lang: o.lang });
+          payInfo = await createPayment({ id: row.id, total: finalTotal, grand_total: payable, lang: o.lang });
           await pool.query(
             'UPDATE orders SET payment_external_id=$2, payment_url=$3 WHERE id=$1',
             [String(row.id), payInfo.external_id ? String(payInfo.external_id) : null, payInfo.pay_url || null]
@@ -446,10 +477,11 @@ export default async (req, res) => {
         const payTxt = o.payment === 'cash'
           ? (changeAmount ? `Naqd pul, qaytim ${changeAmount.toLocaleString('ru-RU')} so'm` : 'Naqd pul')
           : o.payment === 'online' ? 'Onlayn toʻlov (havola yuboriladi)' : 'Kartaga oʻtkazish';
-        void notifyUser(tgId, `<b>Buyurtma #${row.id} qabul qilindi</b>\n${lines}\n\nJami: ${grandTotal.toLocaleString('ru-RU')} so'm${deliveryFee ? `\nYetkazib berish: ${deliveryFee.toLocaleString('ru-RU')} so'm` : ''}\nTo'lov: ${payTxt}\n\nTasdiqlash haqida alohida xabar beramiz. Rahmat! \u2764\uFE0F`).catch(() => {});
+        const coinsLine = coinsUsed > 0 ? `\nCoinlar: −${coinsUsed.toLocaleString('ru-RU')} coin\nTo'lanadigan: ${payable.toLocaleString('ru-RU')} so'm` : '';
+        void notifyUser(tgId, `<b>Buyurtma #${row.id} qabul qilindi</b>\n${lines}\n\nJami: ${grandTotal.toLocaleString('ru-RU')} so'm${deliveryFee ? `\nYetkazib berish: ${deliveryFee.toLocaleString('ru-RU')} so'm` : ''}${coinsLine}\nTo'lov: ${payTxt}\n\nTasdiqlash haqida alohida xabar beramiz. Rahmat! \u2764\uFE0F`).catch(() => {});
       }
     }
-    return res.status(201).json({ ok: true, order_id: row.id, created_at: row.created_at, total: grandTotal, grand_total: grandTotal, delivery_fee: deliveryFee, duplicate , pay_url: (payInfo && payInfo.pay_url) || null });
+    return res.status(201).json({ ok: true, order_id: row.id, created_at: row.created_at, total: payable, grand_total: grandTotal, payable, coins_used: coinsUsed, delivery_fee: deliveryFee, duplicate , pay_url: (payInfo && payInfo.pay_url) || null });
   } catch (e) {
     console.error('order insert error', e);
     return res.status(500).json({ ok: false, error: 'Server xatosi', stage: 'late' });
