@@ -179,14 +179,16 @@ export const IcTag = ({ s = 18 }: { s?: number }) => (
   </svg>
 )
 
+/* Naqd pul: banknota (o'rtada dumaloq, chetlarida mayda belgilar) */
 export const IcCash = ({ s = 18 }: { s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-    <path fillRule="evenodd" clipRule="evenodd" d="M1.9 3.6h12.2c.61 0 1.1.49 1.1 1.1v6.6c0 .61-.49 1.1-1.1 1.1H1.9c-.61 0-1.1-.49-1.1-1.1V4.7c0-.61.49-1.1 1.1-1.1ZM8 6.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z" />
+    <path fillRule="evenodd" clipRule="evenodd" d="M2 3.8h12c.66 0 1.2.54 1.2 1.2v6c0 .66-.54 1.2-1.2 1.2H2c-.66 0-1.2-.54-1.2-1.2V5c0-.66.54-1.2 1.2-1.2ZM8 6.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4ZM3.4 5.7a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6Zm9.2 3a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6Z" />
   </svg>
 )
+/* Plastik karta: dumaloq burchakli karta, yuqorida chiziq, pastda chip */
 export const IcCard = ({ s = 18 }: { s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-    <path fillRule="evenodd" clipRule="evenodd" d="M3.2 3.4h9.6c.99 0 1.8.81 1.8 1.8v5.6c0 .99-.81 1.8-1.8 1.8H3.2c-.99 0-1.8-.81-1.8-1.8V5.2c0-.99.81-1.8 1.8-1.8ZM1.4 6.2h13.2v1.9H1.4Z" />
+    <path fillRule="evenodd" clipRule="evenodd" d="M2.8 3.5h10.4c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5H2.8c-.83 0-1.5-.67-1.5-1.5V5c0-.83.67-1.5 1.5-1.5ZM1.3 6.2h13.4v1.4H1.3ZM3.2 8.6h2.6v2.2H3.2Z" />
   </svg>
 )
 
@@ -826,18 +828,20 @@ export function TabBar() {
   const beat = useCartBeat()
   const loc = useLocation().pathname
   if (loc.startsWith('/p/')) return null
+  /* Buyurtma berish (checkout) ham savat oqimining davomi: navbar Savatni faol ko'rsatadi */
+  const active = loc === '/checkout' ? '/cart' : loc
   const tabs = [
     { id: 'home', to: '/', label: t.tabHome, Ico: IcNavHome },
     { id: 'cart', to: '/cart', label: t.tabCart, Ico: () => <IcBag s={23} /> },
     { id: 'orders', to: '/orders', label: t.tabOrders, Ico: IcNavOrders },
     { id: 'profile', to: '/profile', label: t.tabProfile, Ico: IcNavProfile },
   ]
-  const onIdx = tabs.findIndex(tb => loc === tb.to)
+  const onIdx = tabs.findIndex(tb => active === tb.to)
   return (
     <nav className="tk-tabbar lg:hidden" aria-label={t.menuT}>
       <div className="tk-tab-pill">
         {tabs.map(({ id, to, label, Ico }) => {
-          const on = loc === to
+          const on = active === to
           return (
             <button key={id} onClick={() => { if (!on) { haptic(); nav(to, { replace: true }) } }}
               aria-current={on ? 'page' : undefined}

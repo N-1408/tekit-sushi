@@ -45,7 +45,7 @@ export function TopBar({ title, right, flat, dense }: { title?: string; right?: 
   }, [title, loc.pathname])
   const inner = (
     <div className="text-[var(--ink)] border-b border-[var(--line)]">
-      <div className={`max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 ${dense ? 'py-1' : 'py-2'}`}>
+      <div className={`max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 ${dense ? 'pt-1 pb-3' : 'py-2'}`}>
         {title ? (
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 w-full">
             {browserBack ? (
@@ -54,7 +54,7 @@ export function TopBar({ title, right, flat, dense }: { title?: string; right?: 
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
               </button>
             ) : <div />}
-            <div className="text-[16px] font-extrabold text-center truncate">{title}</div>
+            <div className="text-[17px] font-extrabold text-center truncate leading-tight">{title}</div>
             <div className="flex items-center justify-end gap-2">{right || null}</div>
           </div>
         ) : (
