@@ -23,7 +23,8 @@ import { TabBar, ProductSheet, FloatingCart, ScrollTop, GiftProgress, useIsWide,
 import Onboarding from './screens/Onboarding'
 import { useStore } from './lib/store'
 import { lockPageScroll } from './lib/scrolllock'
-import { TGA, hasNativeBack } from './lib/tg'
+import { hasNativeBack } from './lib/tg'
+import { initBackButton, useBackLayer } from './lib/backstack'
 import { LoadingScreen, OfflineBanner } from './components/status'
 
 /* Desktop savat yon paneli (lg+): FloatingCart ochadi. Yopish: overlay,
@@ -43,18 +44,15 @@ function CartDrawer() {
     window.addEventListener('keydown', onKey)
     return () => { unlock(); window.removeEventListener('keydown', onKey) }
   }, [open, isWide])
-  /* Native BackButton: panelni yopadi (useNativeBack history.back() emas) */
-  React.useEffect(() => {
-    if (!open || !isWide) return
-    if (!hasNativeBack()) return
-    const bb = TGA?.BackButton as any
-    const close = () => setCartPanelOpen(false)
-    try { bb.onClick(close); bb.show() } catch {}
-    return () => { try { bb.offClick?.(close); bb.hide() } catch {} }
-  }, [open, isWide])
+  /* Native BackButton: markaziy stek orqali. Checkout bosqichida orqaga
+     savatga qaytadi, oddiy holatda esa panelni yopadi. */
+  const zCart = useBackLayer(open && isWide, () => {
+    if (stage === 'checkout') setStage('cart')
+    else setCartPanelOpen(false)
+  })
   if (!isWide) return null
   return (
-    <div className={`fixed inset-0 z-[80] pointer-events-none ${open ? '' : 'invisible'}`} aria-hidden={!open || undefined}>
+    <div className={`fixed inset-0 z-[80] pointer-events-none ${open ? '' : 'invisible'}`} style={zCart ? { zIndex: zCart } : undefined} aria-hidden={!open || undefined}>
       <div className={`absolute inset-0 bg-black/45 pointer-events-auto motion-safe:transition-opacity motion-safe:duration-300 ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setCartPanelOpen(false)} />
       <aside role="dialog" aria-label={t.tabCart}
         className={`pointer-events-auto absolute right-0 top-0 bottom-0 w-[460px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
@@ -93,18 +91,11 @@ function OrdersDrawer() {
     window.addEventListener('keydown', onKey)
     return () => { unlock(); window.removeEventListener('keydown', onKey) }
   }, [open, isWide])
-  /* Native BackButton: panelni yopadi (useNativeBack history.back() emas) */
-  React.useEffect(() => {
-    if (!open || !isWide) return
-    if (!hasNativeBack()) return
-    const bb = TGA?.BackButton as any
-    const close = () => setOrdersPanelOpen(false)
-    try { bb.onClick(close); bb.show() } catch {}
-    return () => { try { bb.offClick?.(close); bb.hide() } catch {} }
-  }, [open, isWide])
+  /* Native BackButton: markaziy stek orqali - panelni yopadi. */
+  const zOrders = useBackLayer(open && isWide, () => setOrdersPanelOpen(false))
   if (!isWide) return null
   return (
-    <div className={`fixed inset-0 z-[80] pointer-events-none ${open ? '' : 'invisible'}`} aria-hidden={!open || undefined}>
+    <div className={`fixed inset-0 z-[80] pointer-events-none ${open ? '' : 'invisible'}`} style={zOrders ? { zIndex: zOrders } : undefined} aria-hidden={!open || undefined}>
       <div className={`absolute inset-0 bg-black/45 pointer-events-auto motion-safe:transition-opacity motion-safe:duration-300 ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setOrdersPanelOpen(false)} />
       <aside role="dialog" aria-label={t.tabOrders}
         className={`pointer-events-auto absolute right-0 top-0 bottom-0 w-[560px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
@@ -136,18 +127,15 @@ function ProfileDrawer() {
     window.addEventListener('keydown', onKey)
     return () => { unlock(); window.removeEventListener('keydown', onKey) }
   }, [open, isWide])
-  /* Native BackButton: panelni yopadi */
-  React.useEffect(() => {
-    if (!open || !isWide) return
-    if (!hasNativeBack()) return
-    const bb = TGA?.BackButton as any
-    const close = () => setProfilePanelOpen(false)
-    try { bb.onClick(close); bb.show() } catch {}
-    return () => { try { bb.offClick?.(close); bb.hide() } catch {} }
-  }, [open, isWide])
+  /* Native BackButton: markaziy stek orqali. Tarix bosqichida orqaga profilga
+     qaytadi, oddiy holatda esa panelni yopadi. */
+  const zProfile = useBackLayer(open && isWide, () => {
+    if (stage === 'history') setStage('profile')
+    else setProfilePanelOpen(false)
+  })
   if (!isWide) return null
   return (
-    <div className={`fixed inset-0 z-[80] pointer-events-none ${open ? '' : 'invisible'}`} aria-hidden={!open || undefined}>
+    <div className={`fixed inset-0 z-[80] pointer-events-none ${open ? '' : 'invisible'}`} style={zProfile ? { zIndex: zProfile } : undefined} aria-hidden={!open || undefined}>
       <div className={`absolute inset-0 bg-black/45 pointer-events-auto motion-safe:transition-opacity motion-safe:duration-300 ${open ? 'opacity-100' : 'opacity-0'}`} onClick={() => setProfilePanelOpen(false)} />
       <aside role="dialog" aria-label={t.tabProfile}
         className={`pointer-events-auto absolute right-0 top-0 bottom-0 w-[480px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
@@ -212,6 +200,9 @@ function ScrollRestorer() {
 }
 
 export default function App() {
+  /* Telegramning native orqaga tugmasi butun ilovada BITTA joyga ulanadi:
+     stekdagi eng yuqori qatlam yopiladi, stek bo'sh bo'lsa sahifa orqaga qaytadi. */
+  React.useEffect(() => { initBackButton() }, [])
   const { toast, ob, userChecked } = useStore()
   const loc = useLocation()
   const isAdmin = loc.pathname.startsWith('/admin')

@@ -1,3 +1,4 @@
+import { backDepth } from './backstack'
 import React from 'react'
 export const TGA: any = (window as any).Telegram?.WebApp
 
@@ -195,7 +196,7 @@ export function useNativeBack(active: boolean) {
     const bb = TGA?.BackButton
     if (!bb?.show || !tgVersionAtLeast(6, 1)) return
     if (!active) { try { bb.hide() } catch {} ; return }
-    const go = () => history.back()
+    const go = () => { if (backDepth() > 0) return; history.back() }
     try { bb.onClick(go); bb.show() } catch {}
     return () => { try { bb.offClick?.(go); bb.hide() } catch {} }
   }, [active])

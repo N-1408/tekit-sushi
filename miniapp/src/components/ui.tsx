@@ -6,13 +6,13 @@ import { useStore, pName, pImg, isSpicy, type Product } from '../lib/store'
 import { cartLiveText } from '../lib/i18n'
 import { fmt, fmtWeight } from '../lib/money'
 import { pDesc } from '../lib/store'
-import { haptic, useNativeBack, tgUser, currentTheme, subscribeTheme, changeTheme, type ThemeMode, TGA, hasNativeBack, isTelegramDesktop } from '../lib/tg'
+import { haptic, tgUser, currentTheme, subscribeTheme, changeTheme, type ThemeMode, hasNativeBack, isTelegramDesktop } from '../lib/tg'
 import { beginAddToCartAnim, flyProductToCart } from '../lib/addAnim'
 import { AnimatedThemeToggler } from './magicui/animated-theme-toggler'
 import MapPicker from './MapPicker'
 import { DeliveryModal, PickupModal } from './Fulfillment'
 import { BrandLogo } from './topbar/brand-logo'
-import { TAB_PATHS } from './topbar'
+import { useBackLayer } from '../lib/backstack'
 
 const CDN = 'https://cdn.delever.uz/delever/'
 
@@ -1030,10 +1030,11 @@ export function Sheet({ open, onClose, title, children, foot }: {
     }
   }
 
+  const zSheet = useBackLayer(!!open, onClose)
   if (!open) return null
   const moving = drag || dy > 0
   return createPortal(
-    <div className="fixed inset-0 z-[85]">
+    <div className="fixed inset-0 z-[85]" style={zSheet ? { zIndex: zSheet } : undefined}>
       {/* Fon: bosilgan joydan siljigan holda bo'shlatilsa yopilmaydi (skroll tasodifiy yopilish) */}
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
         onPointerDown={e => { bgDown.current = { x: e.clientX, y: e.clientY } }}
@@ -1442,20 +1443,19 @@ function RecoRow({ items, compact, onShow, qtyOf, setSel }: { items: Product[]; 
 }
 
 /* ---------- kichik tafsilot popapi: sous/qo'shimcha/tavsiya bosilganda
-   tafsilotlari ko'rsatiladi. Asosiy modal ALMASHTIRILMAYDI. Telegram
-   BackButton avval shu popapni yopadi (miniCloseRef orqali). ---------- */
-let miniCloseRef: (() => void) | null = null
+   tafsilotlari ko'rsatiladi. Asosiy modal ALMASHTIRMAYDI: popap stekning
+   yuqorisiga chiqadi, orqaga tugmasi avval SHU popapni yopadi. ---------- */
 function MiniProduct({ p, onClose, onAddSel }: { p: Product; onClose: () => void; onAddSel?: (q: number) => void }) {
   const { lang, t, add } = useStore()
   const [q, setQ] = useState(1)
+  const zMini = useBackLayer(true, onClose)
   useEffect(() => {
-    miniCloseRef = onClose
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
     document.addEventListener('keydown', onKey, true)
-    return () => { miniCloseRef = null; document.removeEventListener('keydown', onKey, true) }
+    return () => { document.removeEventListener('keydown', onKey, true) }
   }, [onClose])
   return createPortal(
-    <div className="fixed inset-0 z-[60]" onClick={onClose}>
+    <div className="fixed inset-0 z-[60]" style={zMini ? { zIndex: zMini } : undefined} onClick={onClose}>
       <div className="absolute inset-0 bg-black/45" />
       <div className="absolute inset-0 grid place-items-center p-4 pointer-events-none">
         <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={pName(p, lang)}
@@ -1532,8 +1532,9 @@ function DesktopProduct({ p, onClose }: { p: Product; onClose: () => void }) {
       try { prevFocus?.focus?.() } catch {}
     }
   }, [onClose])
+  const zDesk = useBackLayer(true, onClose)
   return createPortal(
-    <div className="fixed inset-0 z-[85]">
+    <div className="fixed inset-0 z-[85]" style={zDesk ? { zIndex: zDesk } : undefined}>
       <div className={`absolute inset-0 bg-black/55 transition-opacity duration-300 ${enter ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
       <div className="tk-prodwrap absolute inset-0 grid place-items-center p-6 pointer-events-none">
         <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={pName(p, m.lang)}
@@ -1655,23 +1656,15 @@ function ProductSheetMobile({ p, onClose }: { p: Product; onClose: () => void })
     setDrag(false); setDy(0); setClosing(true)
     window.setTimeout(onClose, 340)
   }
-  /* Telegram qo'llanmasi: popapni X bilan emas, BackButton bilan yopish.
-     Brauzerda avvalgi ko'rinish (X) saqlanadi. */
+  /* Orqaga tugmasi endi markaziy stek orqali: bu varaq stekning yuqorisiga
+     yoziladi va orqaga FAQAT shu varaqni yopadi - sahifa tarixiga tegmaydi,
+     ikki qatlam bir bosishda yopilmaydi. */
   const inTg = hasNativeBack()
   const nav = useNavigate()
   const loc = useLocation()
   const closeRef = useRef<() => void>(doClose)
   closeRef.current = doClose
-  useEffect(() => {
-    const bb = TGA?.BackButton
-    if (!bb?.show) return
-    const go = () => { if (miniCloseRef) { miniCloseRef(); return } closeRef.current() }
-    try { bb.onClick(go); bb.show() } catch {}
-    return () => {
-      try { bb.offClick?.(go); bb.hide() } catch {}
-      if (!TAB_PATHS.includes(loc.pathname)) { try { bb.show() } catch {} }
-    }
-  }, [loc.pathname])
+  const zP = useBackLayer(true, doClose)
   useEffect(() => { reducedMotion.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches }, [])
   useEffect(() => {
     // ochilish animatsiyasida dastak o'rtasi TEPAGA bukiladi, keyin tekislanadi
@@ -1775,7 +1768,7 @@ function ProductSheetMobile({ p, onClose }: { p: Product; onClose: () => void })
     }, 560)
   }
   return createPortal(
-    <div className="fixed inset-0 z-[85]">
+    <div className="fixed inset-0 z-[85]" style={zP ? { zIndex: zP } : undefined}>
       <div
         onPointerDown={e => { bgDown.current = { x: e.clientX, y: e.clientY } }}
         onClick={e => {

@@ -2,7 +2,8 @@ import React from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useStore } from '../../lib/store'
-import { tgUser, haptic, useNativeBack } from '../../lib/tg'
+import { tgUser, haptic, hasNativeBack } from '../../lib/tg'
+import { setPageBack } from '../../lib/backstack'
 import { adminSession } from '../../lib/api'
 import { authHeaders, tgOAuthStart, tgOAuthConfigured, tgOAuthFinish, tgOAuthStartUser, tgOAuthFinishUser, startSessionWatch } from '../../lib/admin'
 import { tgWidgetLogin } from '../../lib/api'
@@ -240,7 +241,10 @@ function TgWidgetLegacy({ onResult, scope }: { onResult: (r: 'ok' | 'pending' | 
 }
 
 export function AdminTopBar({ title, right, back }: { title: string; right?: React.ReactNode; back?: boolean }) {
-  useNativeBack(!!back)
+  React.useEffect(() => {
+    setPageBack(!!back && hasNativeBack() ? () => history.back() : null)
+    return () => setPageBack(null)
+  }, [back])
   return (
     <header className="sticky top-0 z-30 bg-paper border-b border-navy-line"
       style={{ paddingTop: 'calc(10px + var(--sat))' }}>

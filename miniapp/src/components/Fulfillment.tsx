@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import Modal from './Modal'
 import { useStore, type PickupSel, type MyOrder, type Branch } from '../lib/store'
 import { API_BASE } from '../lib/api'
-import { requestLocation, haptic } from '../lib/tg'
+import { requestLocation, haptic, hasNativeBack } from '../lib/tg'
 import MapPicker from './MapPicker'
 import { IcLocate, IcPin, IcCheck, IcStore, IcChevL, IcChevR, IcTruck, IcClock, IcInfo } from './ui'
 import { fmt } from '../lib/money'
@@ -301,9 +301,16 @@ export function DeliveryModal({ open, onClose, switchTo }: { open: boolean; onCl
   const optSub = 'text-[13.5px] font-medium text-[var(--mut2)] leading-snug mt-0.5'
   const outside = q && !q.loading && q.coverage === 'outside'
 
+  /* Telegramning orqaga tugmasi: ko'rib chiqish (review) bosqichida orqaga
+     tahrirga qaytadi, boshqa paytda modalni yopadi. */
+  const backClose = () => {
+    if (view === 'review') { setDraft(null); setView('entry'); setQ(null); return }
+    onClose()
+  }
+
   return (
     <>
-      <Modal open={open} onClose={onClose} title={t.delTitle} width={480}
+      <Modal open={open} onClose={backClose} title={t.delTitle} width={480}
         foot={
           view === 'review' && draft ? (
             <div className="flex gap-2.5">
@@ -326,10 +333,12 @@ export function DeliveryModal({ open, onClose, switchTo }: { open: boolean; onCl
         <StepTrail steps={[t.stepAddress, t.stepConfirm]} current={view === 'review' ? 1 : 0} />
         {view === 'review' && draft ? (
           <div className="space-y-3">
+            {!hasNativeBack() && (
             <button onClick={() => { setDraft(null); setView('entry'); setQ(null) }}
               className="press focus-ring flex items-center gap-2 text-[14px] font-bold text-[var(--mut2)] hover:text-[var(--ink)] px-1 -mt-1">
               <IcChevL s={16} /> {t.delChange}
             </button>
+            )}
             <div className="flex items-start gap-3 bg-[var(--panel)] border border-[var(--line2)] rounded-2xl px-4 py-3.5">
               <span className="text-[var(--acc)] shrink-0 mt-0.5"><IcPin s={18} /></span>
               <div className="min-w-0">

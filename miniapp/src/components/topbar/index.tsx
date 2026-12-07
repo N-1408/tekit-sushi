@@ -1,7 +1,8 @@
 import React from 'react'
 import { useLocation } from 'react-router-dom'
 import { useStore } from '../../lib/store'
-import { useNativeBack, tgUser, hasNativeBack } from "../../lib/tg"
+import { tgUser, hasNativeBack } from "../../lib/tg"
+import { setPageBack } from "../../lib/backstack"
 import { BrandLogo } from './brand-logo'
 
 /* ---------- yuqori panel: BARCHA ekranlarning umumiy sarlavhasi.
@@ -35,7 +36,13 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
      Telegramning native BackButton o'zi ishlaydi (useNativeBack). */
   const isInner = !!title && !TAB_PATHS.includes(loc.pathname)
   const browserBack = isInner && !hasNativeBack()
-  useNativeBack(!!title && !TAB_PATHS.includes(loc.pathname))
+  /* Sahifa darajasidagi orqaga: markaziy stek BO'SH bo'lgandagina ishlaydi
+     (stekda modal/varaq bo'lsa, orqaga avval uni yopadi). */
+  React.useEffect(() => {
+    const inner = !!title && !TAB_PATHS.includes(loc.pathname)
+    setPageBack(inner && hasNativeBack() ? () => history.back() : null)
+    return () => setPageBack(null)
+  }, [title, loc.pathname])
   const inner = (
     <div className="text-[var(--ink)] border-b border-[var(--line)]">
       <div className="max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 py-2">

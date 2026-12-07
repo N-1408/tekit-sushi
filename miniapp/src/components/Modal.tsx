@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { IcX } from './ui'
 import { lockPageScroll } from '../lib/scrolllock'
+import { useBackLayer } from '../lib/backstack'
 
 /* ---------- umumiy modal tizimi ----------
  * Mobil: pastdan chiqadigan sheet (sichqoncha ustiga surib yopishga hojat yo'q),
@@ -17,6 +18,8 @@ export default function Modal({ open, onClose, title, children, foot, width = 52
   closeLabel?: string
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null)
+  /* Orqaga tugmasi: modal stekka yoziladi, orqaga faqat shu modalni yopadi */
+  const zMod = useBackLayer(!!open, onClose)
 
   useEffect(() => {
     if (!open) return
@@ -53,7 +56,7 @@ export default function Modal({ open, onClose, title, children, foot, width = 52
 
   if (!open) return null
   return createPortal(
-    <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-[80]" style={zMod ? { zIndex: zMod } : undefined} role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-black/45 backdrop-blur-[2px] anim-fade" onClick={onClose} />
       <div className="absolute inset-0 flex items-end lg:items-center lg:justify-center pointer-events-none px-0 lg:px-4">
         <div
