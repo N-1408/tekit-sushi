@@ -2,6 +2,7 @@ import { getPool } from './_db.js';
 import { cors } from './_verify.js';
 import { syncMenu } from './_iiko.js';
 import { applyTranslations } from './_iiko_translate.js';
+import { notifyUser } from './_notify.js';
 import { rateLimit } from './_verify.js';
 
 
@@ -87,7 +88,20 @@ function effPrice(it, catPct) {
 // tugmasi istalgan vaqtda darhol sinxronlaydi. Parallel so'rovlar bir
 // sinxronni kutadi (namuna ichidagi qulf).
 let syncInFlight = null;
+async function readLastSync(p) {
+  try {
+    const r = await p.query(`SELECT value FROM settings WHERE key = 'iiko_last_sync'`);
+    return JSON.parse(r.rows[0]?.value || 'null');
+  } catch { return null }
+}
+async function notifyAdmins(p, text) {
+  try {
+    const r = await p.query(`SELECT tg_id FROM bot_users WHERE role = 'admin' AND tg_id IS NOT NULL`);
+    for (const row of r.rows) notifyUser(row.tg_id, text);
+  } catch {}
+}
 async function runMenuSync(p) {
+  const prev = await readLastSync(p);
   try {
     const results = await syncMenu(p);
     try {
@@ -95,13 +109,19 @@ async function runMenuSync(p) {
         `INSERT INTO settings (key, value) VALUES ('iiko_last_sync', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
         [JSON.stringify({ at: new Date().toISOString(), ok: true, results })]);
     } catch {}
+    if (prev && prev.ok === false)
+      notifyAdmins(p, `\u2705 iiko qayta ulandi, menyu avtomatik yangilandi.`);
     return results && results[0];
   } catch (e) {
+    const msg = String((e && e.message) || e).slice(0, 200);
     try {
       await p.query(
         `INSERT INTO settings (key, value) VALUES ('iiko_last_sync', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-        [JSON.stringify({ at: new Date().toISOString(), ok: false, error: String((e && e.message) || e).slice(0, 200) })]);
+        [JSON.stringify({ at: new Date().toISOString(), ok: false, error: msg })]);
     } catch {}
+    /* Faqat birinchi xatoda ogohlantiramiz, keyingi xatolarda takrorlamaymiz */
+    if (!(prev && prev.ok === false))
+      notifyAdmins(p, `\u26a0\ufe0f iiko bilan aloqa yo'q: ${msg}. Ilova hozircha eski menyuni ko'rsatmoqda, aloqa tiklanganda avtomatik yangilanadi.`);
     throw e;
   }
 }
