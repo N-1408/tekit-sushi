@@ -50,6 +50,9 @@ function Section({ id, title, items }: { id?: string; title: string; items: Prod
 function useCatalogTracking(ids: string[], paused: boolean) {
   const navRef = React.useRef<HTMLDivElement>(null)
   const [active, setActive] = React.useState<string | null>(null)
+  /* Chip bosilishlari hisoblagichi: strip faqat foydalanuvchi bosganda
+     tekislanadi (CatalogNav), skroll-spy o'zgarishlarida emas. */
+  const [tapSeq, setTapSeq] = React.useState(0)
   const lockRef = React.useRef<string | null>(null)
   const animRef = React.useRef<{ cancel: () => void } | null>(null)
   const resumeT = React.useRef(0)
@@ -101,6 +104,7 @@ function useCatalogTracking(ids: string[], paused: boolean) {
     // Faol chip DARHOL belgilanadi; kuzatuv (scroll-spy) animatsiya davomida bloklangan
     lockRef.current = id
     setActive(id)
+    setTapSeq(n => n + 1)
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     /* Maqsad HAR KADRDA qayta o'qiladi: yuqorida rasm/skelet yuklanib joy
@@ -185,7 +189,7 @@ function useCatalogTracking(ids: string[], paused: boolean) {
     }
   }, [idsKey, paused, computeActive])
 
-  return { navRef, active, onSelect }
+  return { navRef, active, onSelect, tapSeq }
 }
 
 /* lg+ breakpoint kuzatuvi: sarlavha sticky faqat mobilda, desktopda eskicha */
@@ -216,11 +220,20 @@ export default function Home() {
     const list = cats
       .filter(c => products.some(p => p.cat === c.id))
       .map(c => ({ id: c.id, label: (c as any)[lang] || c.uz || c.id }))
-    return products.some(p => isSpicy(p)) ? [{ id: 'spicy', label: t.catNames.spicy as string }, ...list] : list
+    if (!products.some(p => isSpicy(p))) return list
+    const spicy = { id: 'spicy', label: t.catNames.spicy as string }
+    // Ega qarori 2026-12-08: "Achchiq" birinchi chip emas — "Issiq rollar"
+    // bo'limidan keyin turadi (uchala til nomi bo'yicha topiladi). Bunday
+    // bo'lim topilmasa avvalgi xulq: birinchi chip.
+    const i = list.findIndex(c => /issiq roll/i.test(c.label) || /горячие ролл/i.test(c.label) || /hot roll/i.test(c.label))
+    if (i < 0) return [spicy, ...list]
+    const out = list.slice()
+    out.splice(i + 1, 0, spicy)
+    return out
   }, [cats, products, lang, t])
 
   const wide = useWideScreen()
-  const { navRef, active, onSelect } = useCatalogTracking(chips.map(c => c.id), searching)
+  const { navRef, active, onSelect, tapSeq } = useCatalogTracking(chips.map(c => c.id), searching)
 
   // Kategoriya qatori balandligi: yopishqoq bo'lim sarlavhalari uning OSTIDA
   // qotishi uchun (skroll holatida aniq chiziqda turadi).
@@ -255,7 +268,7 @@ export default function Home() {
           safe-zone chegarasida (sat) pinlanadi. Blok oqim o'rnidan yuqorida
           render bo'lgani uchun pastdagi kontent sat bilan kompensatsiya. */}
       {(() => {
-        const catalogNav = <CatalogNav q={q} setQ={setQ} chips={chips} active={searching ? null : active} onSelect={onSelect} />
+        const catalogNav = <CatalogNav q={q} setQ={setQ} chips={chips} active={searching ? null : active} onSelect={onSelect} tapSeq={tapSeq} />
         return wide ? (
           <div ref={navRef} className="sticky z-30 tk-hdr-sticky"
             style={{ marginLeft: 'calc((100% - 100vw) / 2)', marginRight: 'calc((100% - 100vw) / 2)' }}>

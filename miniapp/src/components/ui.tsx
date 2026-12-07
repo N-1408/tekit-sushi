@@ -530,11 +530,13 @@ export function CityBanner() {
 }
 
 /* ---------- Bosh sahifa: ixcham qidiruv + kategoriya chiplari (sticky qator ichida) ---------- */
-export function CatalogNav({ q, setQ, chips, active, onSelect }: {
+export function CatalogNav({ q, setQ, chips, active, onSelect, tapSeq = 0 }: {
   q: string; setQ: (s: string) => void
   chips: { id: string; label: string }[]
   active: string | null
   onSelect: (id: string) => void
+  /* Chip bosilganda o'sadigan hisoblagich: strip faqat shunda tekislanadi */
+  tapSeq?: number
 }) {
   const { t } = useStore()
   const [open, setOpen] = useState(false)
@@ -578,24 +580,24 @@ export function CatalogNav({ q, setQ, chips, active, onSelect }: {
   }
   useEffect(() => () => { if (kbT.current) window.clearTimeout(kbT.current); setKb(false) }, [])
 
-  // faol kategoriya stripda ko'rinadigan joyda turadi
+  /* Faol chip FAQAT foydalanuvchi chipta bosganda stripdagi joyiga
+     tekislanadi. Skroll bilan bo'lim almashganda qator UMUMAN siljimaydi:
+     avval har scroll-spy o'zgarishida qator chapga-o'ngga sudralib, chiplar
+     ekrandan uchib ketar va "yo'qolib qolgan" taassurot qoldirar edi
+     (ega qarori 2026-12-08). */
   useEffect(() => {
-    if (open || !active) return
+    if (open || !active || !tapSeq) return
     const align = () => {
       const strip = stripRef.current
       const el = chipRefs.current[active]
       if (!strip || !el) return
-      // To'g'ri koordinata maydoni: offsetLeft eng yaqin POZITSIYALANGAN ajdodga
-      // (sticky qator) nisbatan bo'ladi va burger+qidiruv kengligini ham sanaydi —
-      // bu ortiqcha skroll va chipning qidiruv ostiga sirg'alib kirishiga sabab
-      // bo'lardi. Chipning strip ICHIDAGI holatini rect orqali hisoblaymiz.
-      // Chip to'liq ko'rinsa qator UMUMAN siljimaydi — skroll davomida qator
-      // foydalanuvchi barmog'i bilan kurashmaydi (jitter yo'q).
+      // Chipning strip ICHIDAGI holati rect orqali o'lchanadi (offsetLeft
+      // pozitsiyalangan ajdodga nisbatan noaniq bo'lishi mumkin).
+      // Chip to'liq ko'rinsa qator UMUMAN siljimaydi — minimal harakat.
       const sr = strip.getBoundingClientRect()
       const er = el.getBoundingClientRect()
       if (er.left >= sr.left + 4 && er.right <= sr.right - 4) return
       const left = er.left - sr.left + strip.scrollLeft
-      // Chipta ko'rinmayotgan tomondan MINIMAL siljish bilan ko'rinadigan qilamiz
       const max = strip.scrollWidth - strip.clientWidth
       const target = er.left < sr.left
         ? Math.max(0, Math.min(left - 12, max))
@@ -605,23 +607,10 @@ export function CatalogNav({ q, setQ, chips, active, onSelect }: {
         strip.scrollTo({ left: target, behavior: reduced ? 'auto' : 'smooth' })
       }
     }
-    // Faol chip o'zgarsa bir zum kutamiz: tez skroll davomida har bo'lim
-    // o'zgarishida qator sudralib yurishi jitter beradi.
-    const t0 = window.setTimeout(align, 180)
-    // Strip va chip o'lchamlari o'zgarsa (shrift yuklanishi, sidebar ochilishi,
-    // oyna kengligi) qayta tekislanadi; shriftlar kech yuksalganda ham joy to'g'ri qoladi.
-    // Sidebar kengligi har kadrda o'zgarganda ResizeObserver har kadrda o'qishni
-    // boshlatmasligi uchun kichik "oxirgi o'zgarishdan keyin" kechikishi bor:
-    // animatsiya tugagach bir marta tekislanadi, har kadrda majburiy layout bo'lmaydi.
-    const strip = stripRef.current
-    if (!strip || typeof ResizeObserver !== 'function') return
-    let t = 0
-    const ro = new ResizeObserver(() => { window.clearTimeout(t); t = window.setTimeout(align, 140) })
-    ro.observe(strip)
-    const chipUnobs = chips.map(c => { const el = chipRefs.current[c.id]; if (el) ro.observe(el) })
-    document.fonts?.ready?.then(align).catch(() => {})
-    return () => { ro.disconnect(); window.clearTimeout(t); window.clearTimeout(t0); void chipUnobs }
-  }, [active, open, chips.length])
+    // Tapdan keyin bir zum: layout joylashgach tekislanadi
+    const t0 = window.setTimeout(align, 120)
+    return () => window.clearTimeout(t0)
+  }, [tapSeq, open, active, chips.length])
 
   return (
     <div>

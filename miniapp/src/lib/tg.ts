@@ -112,7 +112,12 @@ export function initTelegram() {
       // notch zaxirasi: top bar hech qachon xrom/notch ostida qolmasin.
       st.setProperty('--tg-extra', '0px')
       const eff = Math.max(top, Number(sa.top) || 0)
-      st.setProperty('--tg-csa-top', `${eff > 0 ? eff : 59}px`)
+      // iOS: Telegram o'z tugmalari (Close/…) webview tepasiga chizadi.
+      // Hisobot yo'q yoki kichik bo'lsa ham kamida 102px: status bar +
+      // tugmalar qatori (ega qarori 2026-12-08: til/tema tugmalari Telegram
+      // tugmalari ostida qolib qormasin). Hisobot kattaroq bo'lsa o'sha
+      // qiymat ishlatiladi.
+      st.setProperty('--tg-csa-top', `${Math.max(eff, 102)}px`)
     } else if (andr) {
       // ANDROID: sarlavha tepaga ko'tarildi — 72px zaxira bekor. Endi hisobot
       // qilingan inset ishlatiladi (Telegram tugmalari fullscreen'da kontent
