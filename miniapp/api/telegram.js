@@ -11,15 +11,11 @@ const T = {
     askContact: (n) => `📱 <b>${n}</b>, buyurtmani tez rasmiylashtirish uchun raqamingizni ulashing.\n\nBosing — raqamingizni o'zimiz olamiz, hech narsa yozib qolmaysiz 👇`,
     skip: 'Keyinroq 👋',
     contactBtn: '📱 Raqamni ulashish',
-    welcome: (n) =>
-      `🍣 <b>${n}, tanishganimizdan xursandmiz!</b>\n\n` +
-      `Sentimental gap yo'q: bir marta tatib ko'rsang, muntazam mijozga aylanasan 😉\n\n` +
-      `🥇 <i>Bizning lososimiz bilan munosabat jiddiy va uzoq muddatli.</i>\n` +
-      `🥢 <i>Rollar pishgan vaqtda sevgi ham pishadi.</i>\n` +
-      `🍚 <i>Bir dona sushi — ming sari hikoya.</i>\n\n` +
-      `🛵 Yetkazish: 30–45 daqiqa ichida, issiq va toza\n` +
-      `👨‍🍳 Har bir set qo'lda, buyurtma olganda tayyorlanadi\n\n` +
-      `Menyuni oching va o'zingizni mukofotlang 🎁`,
+    welcome: () =>
+      `🐳 <b>TEKIT SUSHI</b>ga xush kelibsiz!\n\n` +
+      `🥢 Menyuda yangi pishirilgan rollar, setlar va ichimliklar bor.\n` +
+      `🛵 Yetkazish: 30–45 daqiqa ichida, issiq va toza.\n\n` +
+      `Yoqimli ishtaha! 🍣`,
     menuBtn: '🍱 Menyuni ochish',
     gotContact: (n, p) => `✅ Rahmat, <b>${n}</b>! Raqamingiz: <b>${p}</b>\n\nEndi eng qiziq qism — taom tanlash! 👇`,
     noContact: "Mayli, raqamsiz ham buyurtma berasiz 🙂 Menyu tayyor!",
@@ -39,15 +35,11 @@ const T = {
     askContact: (n) => `📱 <b>${n}</b>, чтобы оформить заказ быстро, поделитесь номером телефона.\n\nНажмите кнопку — номер возьмём сами, писать ничего не нужно 👇`,
     skip: 'Позже 👋',
     contactBtn: '📱 Поделиться номером',
-    welcome: (n) =>
-      `🍣 <b>${n}, рад знакомству!</b>\n\n` +
-      `Сентиментов нет: попробуете один раз — станете постоянным гостем 😉\n\n` +
-      `🥇 <i>Наши отношения с лососем — серьёзные и долгосрочные.</i>\n` +
-      `🥢 <i>Роллы готовятся — и любовь созревает.</i>\n` +
-      `🍚 <i>Одна порция суши — тысяча историй.</i>\n\n` +
-      `🛵 Доставка: 30–45 минут, горячей и аккуратно\n` +
-      `👨‍🍳 Каждый сет готовится вручную после заказа\n\n` +
-      `Открывайте меню и побалуйте себя 🎁`,
+    welcome: () =>
+      `🐳 Добро пожаловать в <b>TEKIT SUSHI</b>!\n\n` +
+      `🥢 В меню — свежие роллы, сеты и напитки.\n` +
+      `🛵 Доставка: 30–45 минут, горячей и аккуратно.\n\n` +
+      `Приятного аппетита! 🍣`,
     menuBtn: '🍱 Открыть меню',
     gotContact: (n, p) => `✅ Спасибо, <b>${n}</b>! Ваш номер: <b>${p}</b>\n\nТеперь самое вкусное — выбор блюд! 👇`,
     noContact: 'Хорошо, закажем и без номера 🙂 Меню готово!',
@@ -67,15 +59,11 @@ const T = {
     askContact: (n) => `📱 <b>${n}</b>, to make checkout quick, please share your phone number.\n\nOne tap — we'll grab the number ourselves, nothing to type 👇`,
     skip: 'Later 👋',
     contactBtn: '📱 Share number',
-    welcome: (n) =>
-      `🍣 <b>${n}, great to meet you!</b>\n\n` +
-      `No sentimental fluff: try us once and you're a regular 😉\n\n` +
-      `🥇 <i>Our relationship with salmon is serious and long-term.</i>\n` +
-      `🥢 <i>While the rolls set, the love sets too.</i>\n` +
-      `🍚 <i>One piece of sushi, a thousand stories.</i>\n\n` +
-      `🛵 Delivery: 30–45 minutes, hot and neat\n` +
-      `👨‍🍳 Every set is made by hand, after you order\n\n` +
-      `Open the menu and treat yourself 🎁`,
+    welcome: () =>
+      `🐳 Welcome to <b>TEKIT SUSHI</b>!\n\n` +
+      `🥢 On the menu — freshly made rolls, sets and drinks.\n` +
+      `🛵 Delivery: 30–45 minutes, hot and neat.\n\n` +
+      `Enjoy! 🍣`,
     menuBtn: '🍱 Open the menu',
     gotContact: (n, p) => `✅ Thanks, <b>${n}</b>! Number: <b>${p}</b>\n\nNow the tasty part — picking dishes! 👇`,
     noContact: "No worries, you can order without a number 🙂 Menu's ready!",
@@ -138,16 +126,16 @@ async function handleUpdate(u) {
   if (u.message) {
     const m = u.message, from = m.from || {}, chat = m.chat || {};
     if (m.text && (m.text === '/start' || m.text.startsWith('/start '))) {
+      /* Ega qarori (2026-12-08): /start faqat welcome xabar + "Menyuni ochish"
+         tugmasi. Boshqa savol yo'q: til SUKRAYLIK o'zbekcha (ilovada
+         almashtiriladi), telefon ilovada OTP orqali olinadi. */
       const dbUser = await getUser(from.id);
-      const tr = t(dbUser);
-      await upsertUser(from.id, from.first_name || 'Siz', from.username);
+      const lang = (dbUser && dbUser.lang) ? dbUser.lang : 'uz';
       if (!dbUser || !dbUser.lang) {
-        return api('sendMessage', { chat_id: chat.id, text: tr.hello(from.first_name ?? 'Siz'), parse_mode: 'HTML', reply_markup: langKeyboard() });
+        await upsertUser(from.id, from.first_name || 'Siz', from.username, { lang: 'uz' }).catch(() => {});
       }
-      if (!dbUser.phone) {
-        return api('sendMessage', { chat_id: chat.id, text: tr.askContact(from.first_name ?? 'Siz'), parse_mode: 'HTML', reply_markup: contactKeyboard(tr) });
-      }
-      return api('sendMessage', { chat_id: chat.id, text: tr.welcome(from.first_name ?? 'Siz'), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
+      const tr = T[lang] || T.uz;
+      return api('sendMessage', { chat_id: chat.id, text: tr.welcome(), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
     }
     if (m.text && m.text.startsWith('/admin')) {
       del(chat.id, m.message_id);
@@ -184,7 +172,7 @@ async function handleUpdate(u) {
       const skips = Object.values(T).map((l) => l.skip);
       if (skips.includes(m.text)) {
         const tr = t(await getUser(from.id));
-        return api('sendMessage', { chat_id: chat.id, text: tr.welcome(from.first_name ?? 'Siz'), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
+        return api('sendMessage', { chat_id: chat.id, text: tr.welcome(), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
       }
     }
     if (m.contact && m.contact.phone_number && (!m.contact.user_id || m.contact.user_id === from.id)) {
@@ -231,7 +219,7 @@ async function handleUpdate(u) {
       await upsertUser(from.id, from.first_name, from.username, { lang });
       try { await api('editMessageReplyMarkup', { chat_id: chat.id, message_id: cq.message.message_id }); } catch {}
       const tr = T[lang];
-      return api('sendMessage', { chat_id: chat.id, text: tr.askContact(from.first_name ?? 'Siz'), parse_mode: 'HTML', reply_markup: contactKeyboard(tr) });
+      return api('sendMessage', { chat_id: chat.id, text: tr.welcome(), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
     }
     if (/^delacc:[123]$/.test(data)) {
       const n = Number(data.slice(7));
@@ -269,7 +257,7 @@ async function handleUpdate(u) {
     }
     if (data === 'skip') {
       const tr = t(await getUser(from.id));
-      return api('sendMessage', { chat_id: chat.id, text: tr.welcome(from.first_name ?? 'Siz'), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
+      return api('sendMessage', { chat_id: chat.id, text: tr.welcome(), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
     }
   }
 }
