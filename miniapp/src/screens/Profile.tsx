@@ -6,7 +6,9 @@ import { custLogout } from '../lib/api'
 import { TGA, haptic } from '../lib/tg'
 import { fmt } from '../lib/money'
 import { MapLinksModal } from '../components/Fulfillment'
-import { TopBar, IcPin, Sheet, IcClock, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ModeSwitcher, ThemeToggle, LangPicker, BrandLogo } from '../components/ui'
+import { TopBar, IcPin, Sheet, IcClock, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ThemeToggle, FlagOf } from '../components/ui'
+import { LANGS } from '../lib/i18n'
+import History from './History'
 import MapPicker from '../components/MapPicker'
 
 const ROW_ICON: Record<string, React.ReactNode> = {
@@ -17,7 +19,7 @@ const ROW_ICON: Record<string, React.ReactNode> = {
 }
 
 export default function Profile({ variant = 'page', onHistory }: { variant?: 'page' | 'panel'; onHistory?: () => void }) {
-  const { t, lang, myOrders, favs, role, user, openOb, ff, cust, setCust, saveUser, showToast, coins } = useStore()
+  const { t, lang, setLang, myOrders, favs, role, user, openOb, ff, cust, setCust, saveUser, showToast, coins } = useStore()
   const kindLabel = (k: string) => (t as any)['coinsKind_' + k] || k
   const nav = useNavigate()
   const [sheet, setSheet] = React.useState<null | 'branches' | 'contacts' | 'delivery' | 'about'>(null)
@@ -93,6 +95,8 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
   const [otpOpen, setOtpOpen] = React.useState(false)
   /* Yetkazib berish manzili qatorini bosganda xarita ochiladi */
   const [addrOpen, setAddrOpen] = React.useState(false)
+  /* Tarix alohida sahifa emas: profilning o'zida modul sifatida ochiladi */
+  const [histOpen, setHistOpen] = React.useState(false)
   const inTg = !!(TGA as any)?.initData
   const titles: Record<string, string> = { branches: t.pBranches, contacts: t.pContacts, delivery: t.pDeliveryPay, about: t.pAbout }
 
@@ -139,30 +143,37 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
             )}
           </div>
         )}
-        {/* Headerdan bu yerga ko'chirildi: rejim, til va tema boshqaruvi */}
-        <div className="mt-2.5">
-          <ModeSwitcher />
-        </div>
-        <div className="mt-2.5 bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 py-3.5 flex items-center justify-between gap-3">
-          <span className="text-[14.5px] font-bold">{t.themeLabel}</span>
-          <ThemeToggle />
-        </div>
-        <div className="mt-2.5 bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 py-3.5 flex items-center justify-between gap-3">
-          <span className="text-[14.5px] font-bold">{t.language}</span>
-          <LangPicker dark />
+        {/* Tungi rejim va til: bitta ixcham qatorda */}
+        <div className="mt-2.5 bg-[var(--panel)] border border-navy-line rounded-[18px] px-3 py-2.5 flex items-center gap-2">
+          <div className="flex items-center gap-2.5 flex-1 min-w-0">
+            <ThemeToggle />
+            <span className="text-[13px] font-bold text-[var(--ink2)] leading-tight min-w-0">{t.themeShort}</span>
+          </div>
+          <div className="w-px h-7 bg-navy-line shrink-0" aria-hidden="true" />
+          <div className="flex gap-1 bg-[var(--soft)] rounded-xl p-0.5 shrink-0">
+            {LANGS.map(l => (
+              <button key={l} onClick={() => { if (l !== lang) { setLang(l); haptic('light') } }}
+                className={`press px-2 py-1.5 rounded-[10px] text-[11px] font-extrabold flex items-center gap-1 transition-colors ${l === lang ? 'bg-navy text-white shadow-sm' : 'text-[var(--mut2)]'}`}>
+                <FlagOf l={l} s={13} />{l.toUpperCase()}
+              </button>
+            ))}
+          </div>
         </div>
         {user?.addr ? (
-          <div className="mt-2.5 bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 py-1">
+          <div className="mt-2.5 bg-[var(--panel)] border border-navy-line rounded-[18px]">
             <button onClick={() => setAddrOpen(true)}
-              className="w-full flex items-center gap-3.5 py-3.5 text-left active:bg-navy-soft transition-colors cursor-pointer">
-              <span className="text-[14.5px] font-bold text-[var(--mut2)] shrink-0">{t.pAddress}</span>
-              <span className="flex-1 text-right text-[14.5px] truncate">{user.addr}</span>
-              <span style={{ color: 'var(--ink3)', display: 'grid' }}><IcChevR s={16} /></span>
+              className="w-full flex items-center gap-3 px-3.5 py-3.5 text-left active:bg-navy-soft transition-colors cursor-pointer">
+              <span className="w-10 h-10 rounded-xl bg-[var(--acc-soft15)] text-[var(--acc)] grid place-items-center shrink-0"><IcPin s={18} /></span>
+              <span className="flex-1 min-w-0">
+                <span className="text-[11.5px] font-extrabold uppercase tracking-wide text-[var(--mut2)] block">{t.pAddress}</span>
+                <span className="text-[14px] font-bold mt-0.5 block leading-snug break-words">{user.addr}</span>
+              </span>
+              <span style={{ color: 'var(--ink3)', display: 'grid' }} className="shrink-0"><IcChevR s={16} /></span>
             </button>
           </div>
         ) : null}
 
-        <button onClick={() => { if (panel && onHistory) onHistory(); else nav('/history') }}
+        <button onClick={() => { haptic('light'); if (panel && onHistory) onHistory(); else setHistOpen(true) }}
           className="mt-4 w-full bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 py-3.5 flex items-center gap-3.5 active:bg-navy-soft transition-colors"
         >
           <span className="text-[var(--mut2)]">
@@ -225,6 +236,9 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
 
       <Sheet open={!!sheet} onClose={() => setSheet(null)} title={sheet ? titles[sheet] : ''}>
         {sheetBody()}
+      </Sheet>
+      <Sheet open={histOpen} onClose={() => setHistOpen(false)} title={t.historyTitle}>
+        <History variant="panel" />
       </Sheet>
       <MapLinksModal branch={mapFor} onClose={() => setMapFor(null)} />
 

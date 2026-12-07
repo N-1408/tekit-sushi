@@ -303,7 +303,7 @@ const FlagEN = ({ s = 15 }: { s?: number }) => (
   </svg>
 )
 const FLAGS: Record<string, (p: { s?: number }) => React.ReactElement> = { uz: FlagUZ, ru: FlagRU, en: FlagEN }
-const FlagOf = ({ l, s = 15 }: { l: string; s?: number }) => { const F = FLAGS[l] || FlagUZ; return <F s={s} /> }
+export const FlagOf = ({ l, s = 15 }: { l: string; s?: number }) => { const F = FLAGS[l] || FlagUZ; return <F s={s} /> }
 const LANG_NAME: Record<string, string> = { uz: "O'zbekcha", ru: 'Русский', en: 'English' }
 
 /* Til tanlash pastki oynasi: bayroq + nom, joriy tilda belgi.
@@ -1949,7 +1949,8 @@ export function FloatingCart() {
   const loc = useLocation()
   const beat = useCartBeat()
   const isWide = useIsWide()
-  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout')) return null
+  /* Profil sahifasida suzuvchi tugmalar ortiqcha */
+  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout') || loc.pathname.startsWith('/profile')) return null
   return (
     <button onClick={() => { haptic(); if (isWide) { setOrdersPanelOpen(false); setProfilePanelOpen(false); setCartPanelOpen(true) } else nav('/cart') }} aria-label="cart"
       className={`floating-quick relative shrink-0 tk-float-cart cursor-pointer ${isWide ? 'flex items-center h-[var(--float-size)] px-5 gap-2 rounded-full' : 'grid place-items-center w-[var(--float-size)] h-[var(--float-size)] rounded-[18px]'}`}>
@@ -1998,7 +1999,7 @@ export function GiftProgress() {
   const loc = useLocation()
   /* Savat/checkout paneli ochiqligida tugma panel ortida qoladi va bosilmaydi — yashiramiz */
   const panelOpen = useCartPanelOpen()
-  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout') || panelOpen) return null
+  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout') || loc.pathname.startsWith('/profile') || panelOpen) return null
   const threshold = deliveryCfg?.threshold || 200000
   const left = Math.max(0, threshold - cartSum)
   const pct = Math.min(1, cartSum / threshold)
