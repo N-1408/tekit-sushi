@@ -25,7 +25,7 @@ function hiName(t: any, user: { name?: string } | null) {
   return `${g}, ${user?.name || tgUser()?.first_name || t.greetGuest}!`
 }
 
-export function TopBar({ title, right, flat }: { title?: string; right?: React.ReactNode; flat?: boolean }) {
+export function TopBar({ title, right, flat, dense }: { title?: string; right?: React.ReactNode; flat?: boolean; dense?: boolean }) {
   /* Brauzerda ochiq bo'lsa (Telegram mini app EMAS) ichki sahifalarda
      o'z "orqaga" tugmamiz ko'rinadi; Telegramda uni QO'SHMAYMIZ —
      Telegramning native BackButton o'zi ishlaydi (useNativeBack). */
@@ -45,7 +45,7 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
   }, [title, loc.pathname])
   const inner = (
     <div className="text-[var(--ink)] border-b border-[var(--line)]">
-      <div className="max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 py-2">
+      <div className={`max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 ${dense ? 'py-1' : 'py-2'}`}>
         {title ? (
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 w-full">
             {browserBack ? (
@@ -70,5 +70,5 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
     </div>
   )
   if (flat) return inner
-  return <header className="sticky top-0 z-30 tk-topbar-blue" style={{ paddingTop: 'calc(6px + var(--sat))' }}>{inner}</header>
+  return <header className="sticky top-0 z-30 tk-topbar-blue" style={{ paddingTop: dense ? 'calc(2px + var(--sat))' : 'calc(6px + var(--sat))' }}>{inner}</header>
 }
