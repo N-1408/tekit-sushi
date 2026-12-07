@@ -638,7 +638,7 @@ export function CatalogNav({ q, setQ, chips, active, onSelect, tapSeq = 0 }: {
               {chips.map(c => (
                 <button key={c.id} ref={el => { chipRefs.current[c.id] = el }} role="tab" aria-selected={active === c.id}
                   onClick={() => onSelect(c.id)} tabIndex={open ? -1 : undefined}
-                  className={`press focus-ring flex-none h-[40px] px-4 rounded-full text-[14px] font-bold whitespace-nowrap transition-colors duration-100 ${active === c.id ? 'bg-[var(--chip-on)] text-[var(--chip-on-ink)]' : 'bg-[var(--soft)] text-[var(--ink2)] hover:text-[var(--ink)]'}`}>
+                  className={`press focus-ring flex-none h-[40px] px-4 rounded-full text-[14px] font-bold whitespace-nowrap ${active === c.id ? 'bg-[var(--chip-on)] text-[var(--chip-on-ink)]' : 'bg-[var(--soft)] text-[var(--ink2)] hover:text-[var(--ink)]'}`}>
                   {c.label}
                 </button>
               ))}

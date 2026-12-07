@@ -194,7 +194,10 @@ input:-webkit-autofill, textarea:-webkit-autofill, select:-webkit-autofill {
 /* Mobil sarlavhaning o'zi sticky: EKRANINING ENG TEPASIDA pinlanadi —
    ko'k fon safe-zone (Telegram tugmalari) ortigacha davom etadi,
    kontent esa ichki paddingTop: var(--sat) bilan inset ostidan boshlanadi */
-.tk-hdr-sticky { top: 0; }
+.tk-hdr-sticky { top: 0; transform: translateZ(0); }
+/* iOS (WebKit): tez skrollda sticky sarlavha bir-kadir kechikib qayta chiziladi
+   va o'zi siljiydi/ostidan kontent ko'rinadi. Ustuni o'z GPU qatlamiga ko'tarilsa
+   (translateZ(0)) WebKit uni skroll bilan birga kompozit qiladi — jittring yo'qoladi. */
 
 /* ---------- pastki navbar: Telegram iOS uslubidagi suzuvchi glass panel.
    Nofaol tabda FAQAT ikonka; faol tab ichida ikonka + matn chiqadi va
