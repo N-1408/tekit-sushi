@@ -77,7 +77,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
     if (!key) { setErr(''); return }
     verify(key).then(ok => { if (!ok) { try { localStorage.removeItem('tk-admin') } catch {}; setKey('') } })
   }, [roleOk, key, verify])
-  // Telefon bilan kirish: serverga ruxsat berilgan raqamlar ro'yxati (ADMIN_PHONES) bor-yo'qligini so'raymiz
+  // Telefon bilan kirish: bazada telefon raqami bor admin bormi — serverdan so'raymiz
   React.useEffect(() => {
     let alive = true
     fetch('/api/admin?type=phone-auth').then(r => r.ok ? r.json() : null).then(j => {
@@ -100,10 +100,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
     try {
       const r = await fetch('/api/admin?type=phone-auth&action=verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, code: pcode }) })
       const j = await r.json().catch(() => null)
-      if (j?.ok && j.key) {
-        const ok = await verify(j.key)
-        if (ok) { setKey(j.key); haptic('success') } else { setPerr(t.wrongPass); haptic('error') }
-      } else { setPerr(t.aPhoneBad); haptic('error') }
+      if (j?.ok) { setSessOk(true); haptic('success') } else { setPerr(t.aPhoneBad); haptic('error') }
     } catch { setPerr(t.aPhoneBad) } finally { setPbusy(false) }
   }, [phone, pcode, verify, t])
 

@@ -6,7 +6,8 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "start:server": "node server/index.js"
+    "start:server": "node server/index.js",
+    "dev:server": "node --env-file=.env server/index.js"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

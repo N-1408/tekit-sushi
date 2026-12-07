@@ -3,7 +3,7 @@ import { getPool } from './_db.js';import { createDelivery } from './_delivery.j
 import { notifyUser } from './_notify.js';
 import { sendSms } from './_sms.js';
 import { tgUserFrom, cors, failGuard, recordFail, safeEqual, rateLimit } from './_verify.js';
-import { readSession, makeSessionToken, sessionCookieHeader } from './_session.js';
+import { readSession, makeSessionToken, sessionCookieHeader, sessionEnabled } from './_session.js';
 import { handleAuth } from './_auth.js';
 import { handleIikoStatus } from './_iiko-status.js';
 import { handleBotWebhook } from './_bot-webhook.js';
@@ -192,31 +192,39 @@ async function buildStats(P, days) {
 }
 
 
-// Admin kirish: telefon raqam + kod (SMS, yuborib bo'lmasa admin bot chatiga).
-// ADMIN_PHONES (vergul bilan ajratilgan) ro'yxatidagi raqamlargina ruxsat;
-// ro'yxat bo'sh bo'lsa oqim umuman o'chiq (caps: phone_login=false).
-const adminPhones = () => String(process.env.ADMIN_PHONES || '').split(',')
-  .map(s => normPhone(s)).filter(Boolean);
-
-function normPhone(p) {
+// Admin kirish: telefon raqam + kod. Raqam bazadagi admin profilidan
+// tekshiriladi (bot_users.role='admin', phone ustuni) — alohida env ro'yxat yo'q.
+// Kod SMS orqali yuboriladi; SMS yuborilmasa (sender nomi tasdiqlanmagan) kod
+// shu adminning bot chatiga tushadi. Muvaffaqiyatda Telegram sessiyasi bilan
+// bir xil admin sessiyasi ochiladi — parol hech qachon qaytarilmaydi.
+const phoneDigits = (p) => {
   let d = String(p || '').replace(/\D/g, '');
   if (d.length === 9) d = '998' + d;
   else if (d.length === 11 && d.startsWith('8')) d = '998' + d.slice(1);
-  if (!/^998\d{9}$/.test(d)) return null;
-  return d;
-}
+  return /^998\d{9}$/.test(d) ? d : null;
+};
 
 const otpHash = (code) => crypto.createHash('sha256').update(`${code}${process.env.ADMIN_SESSION_SECRET || ''}`).digest('hex');
 
+async function adminByPhone(P, phone) {
+  const r = await P.query(`SELECT tg_id, phone FROM bot_users WHERE role='admin' AND phone IS NOT NULL`);
+  for (const row of r.rows) if (phoneDigits(row.phone) === phone) return row.tg_id;
+  return null;
+}
+
 async function handlePhoneAuth(req, res) {
   cors(res, 'GET, POST, OPTIONS');
-  const allowed = adminPhones();
-  if (req.method === 'GET') return res.status(200).json({ ok: true, phone_login: allowed.length > 0 });
-  if (req.method !== 'POST') return res.status(405).json({ ok: false });
-  if (!allowed.length) return res.status(403).json({ ok: false, error: 'disabled' });
-  const phone = normPhone(req.body?.phone);
-  if (!phone || !allowed.includes(phone)) return res.status(403).json({ ok: false, error: 'phone not allowed' });
   const P = getPool();
+  if (req.method === 'GET') {
+    let ok = false;
+    try { ok = !!(await P.query(`SELECT 1 FROM bot_users WHERE role='admin' AND phone IS NOT NULL LIMIT 1`)).rowCount; } catch { /* no-op */ }
+    return res.status(200).json({ ok: true, phone_login: ok });
+  }
+  if (req.method !== 'POST') return res.status(405).json({ ok: false });
+  const phone = phoneDigits(req.body?.phone);
+  if (!phone) return res.status(400).json({ ok: false, error: 'bad phone' });
+  const tgId = await adminByPhone(P, phone);
+  if (!tgId) return res.status(403).json({ ok: false, error: 'phone not allowed' });
   const key = `phone_otp:${phone}`;
   const action = String(req.query?.action || '');
   if (action === 'send') {
@@ -230,9 +238,7 @@ async function handlePhoneAuth(req, res) {
     const text = `Tekit Sushi admin kodi: ${code}`;
     const r = await sendSms(phone, text);
     if (!r.sent) {
-      // SMS yuborilmadi (sender nomi tasdiqlanmagan yoki provayder o'chiq):
-      // kodni admin bot chatiga yuboramiz — oqim ishlashda davom etadi.
-      try { await notifyUser(Number(process.env.ADMIN_CHAT_ID || 0), `🔐 Admin panel kodi: <b>${code}</b>`); } catch { /* no-op */ }
+      try { await notifyUser(Number(tgId), `🔐 Admin panel kodi: <b>${code}</b>`); } catch { /* no-op */ }
     }
     return res.status(200).json({ ok: true });
   }
@@ -244,8 +250,9 @@ async function handlePhoneAuth(req, res) {
       const okCode = !!code && Date.now() <= (prev.exp || 0) && (prev.tries || 0) < 5 && safeEqual(otpHash(code), prev.h || '');
       if (okCode) {
         await P.query('DELETE FROM settings WHERE key=$1', [key]);
-        if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ ok: false, error: 'ADMIN_PASSWORD sozlanmagan' });
-        return res.status(200).json({ ok: true, key: process.env.ADMIN_PASSWORD });
+        if (!sessionEnabled()) return res.status(503).json({ ok: false, error: 'session secret missing' });
+        res.setHeader('Set-Cookie', sessionCookieHeader(makeSessionToken(Number(tgId)), req.headers['x-forwarded-proto'] === 'https'));
+        return res.status(200).json({ ok: true });
       }
       prev.tries = (prev.tries || 0) + 1;
       await P.query(`UPDATE settings SET value=$2 WHERE key=$1`, [key, JSON.stringify(prev)]);
