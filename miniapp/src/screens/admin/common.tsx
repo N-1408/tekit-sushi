@@ -12,6 +12,7 @@ import { ThemeToggle } from '../../components/ui'
 export type AdminData = {
   orders: any[]; stats: any; cats: any[]; items: any[]; promos: any[]
   risk?: Record<string, number>; settings?: Record<string, string>
+  iikoLastSync?: any
 }
 const EMPTY_DATA: AdminData = { orders: [], stats: null, cats: [], items: [], promos: [] }
 
