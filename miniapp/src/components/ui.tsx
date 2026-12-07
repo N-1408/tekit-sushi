@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, startTransition } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { lockPageScroll } from '../lib/scrolllock'
@@ -10,7 +10,7 @@ import { haptic, useNativeBack, tgUser, currentTheme, subscribeTheme, changeThem
 import { beginAddToCartAnim, flyProductToCart } from '../lib/addAnim'
 import { AnimatedThemeToggler } from './magicui/animated-theme-toggler'
 import MapPicker from './MapPicker'
-import { DeliveryModal, PickupModal, InitialChoiceModal } from './Fulfillment'
+import { DeliveryModal, PickupModal } from './Fulfillment'
 import { BrandLogo } from './topbar/brand-logo'
 import { TAB_PATHS } from './topbar'
 
@@ -395,91 +395,12 @@ function HeaderLang() {
 /* ---------- bosh sahifa headeri: FAQAT logo + nom.
    Barcha ikonkalar (yetkazish/olib-ketish, til, tema, profil) Profile
    ekraniga ko'chirildi. ---------- */
-/* Desktop: buyurtma turi tanlovi — mobil headerdagi kabi bosilganda
-   "Yetkazib berish / Olib ketish" paneli ochiladi, variant tanlansa mos
-   modal (manzil/filial) chiqadi. onPick — Header'ning chooseMode'i. */
-function HeaderModePicker({ mode, t, onPick }: {
-  mode: string; t: any; onPick: (m: 'delivery' | 'pickup') => void
-}) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', onDoc)
-    window.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('mousedown', onDoc); window.removeEventListener('keydown', onKey) }
-  }, [open])
-  return (
-    <div ref={ref} className="relative min-w-0">
-      <button onClick={() => { haptic(); setOpen(v => !v) }} aria-haspopup="listbox" aria-expanded={open}
-        className="press focus-ring flex items-center gap-1.5 h-11 pl-3.5 pr-3 rounded-full bg-[var(--hdr-chip)] text-[15px] font-medium uppercase tracking-wide text-white active:scale-[.97] transition-transform min-w-0">
-        <span className="truncate">{mode === 'delivery' ? t.fcDel : mode === 'pickup' ? t.fcPick : t.orderType}</span>
-        <span className={`transition-transform duration-150 shrink-0 ${open ? 'rotate-90' : ''}`}><IcChevR s={12} /></span>
-      </button>
-      <div role="listbox" aria-label="order-type"
-        className={`absolute left-0 top-[calc(100%+8px)] z-30 w-56 rounded-2xl border border-[var(--line)] bg-[var(--panel)] shadow-[0_16px_40px_-16px_rgba(0,0,0,.35)] p-1.5 origin-top-left motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out ${open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}>
-        {ORDER_MODES.map(m => (
-          <button key={m} role="option" aria-selected={mode === m}
-            onClick={() => { setOpen(false); onPick(m) }}
-            className={`press w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-[13px] font-extrabold transition-colors ${mode === m ? 'bg-[var(--chip-on)] text-[var(--chip-on-ink)]' : 'text-[var(--ink2)] hover:bg-[var(--soft)]'}`}>
-            {m === 'delivery' ? <IcTruck s={16} /> : <IcStore s={16} />}
-            {m === 'delivery' ? t.fcDel : t.fcPick}
-            {mode === m && <span className="ml-auto"><IcCheck s={14} /></span>}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 export function Header() {
-  const { t, lang, setLang, user, ob, mode, setMode, ordersActiveCount } = useStore()
+  const { t, lang, setLang } = useStore()
   const nav = useNavigate()
-  const [delOpen, setDelOpen] = useState(false)
-  const [pickOpen, setPickOpen] = useState(false)
   const [langOpen, setLangOpen] = useState(false)
-  const [selOpen, setSelOpen] = useState(false)
-  const [selAnim, setSelAnim] = useState(false)
-  const selAnimT = useRef<number | null>(null)
-  // Panel ochilishi/yopilishi FAQAT transform/opacity (overlay) — sahifa qayta joylashmaydi.
-  // will-change faqat animatsiya davomida: state + taymer bilan yoqiladi/o'chiriladi.
-  const toggleSel = () => {
-    haptic()
-    setSelOpen(v => !v)
-    setSelAnim(true)
-    if (selAnimT.current) window.clearTimeout(selAnimT.current)
-    selAnimT.current = window.setTimeout(() => setSelAnim(false), 280)
-  }
-  useEffect(() => () => { if (selAnimT.current) window.clearTimeout(selAnimT.current) }, [])
-  /* Variant tanlash: panel DARHOL yopiladi, mos modal (manzil/filial) ochiladi;
-     setMode (butun ilova qayta renderi) startTransition ichida — animatsiya kutmaydi.
-     Tanlangan variantni yana bosish ham modalni ochadi (manzilni o'zgartirish uchun). */
-  const chooseMode = (m: 'delivery' | 'pickup') => {
-    haptic('medium')
-    setSelOpen(false)
-    if (m === 'delivery') setDelOpen(true); else setPickOpen(true)
-    startTransition(() => setMode(m))
-  }
-  const [askState, setAskState] = useState(() => {
-    try { return !localStorage.getItem('tk-onboarded') } catch { return true }
-  })
   const isWide = useIsDesktop()
   const hdrRef = useRef<HTMLElement | null>(null)
-  // Panel ochiq bo'lsa: tashqariga bosilsa yoki Escape bosilsa yopiladi
-  useEffect(() => {
-    if (!selOpen || isWide) return
-    const onDown = (e: PointerEvent) => {
-      if (hdrRef.current && !hdrRef.current.contains(e.target as Node)) setSelOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelOpen(false) }
-    document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey) }
-  }, [selOpen, isWide])
-  // birinchi tashrif: bir marta so'raladi; yopilsa ham yoziladi
-  const askOpen = askState && !!user && !ob
 
 
   return (
@@ -495,7 +416,6 @@ export function Header() {
               <div className="justify-self-start flex items-center gap-2 min-w-0">
                 <HeaderLang />
                 <ThemeToggle variant="header" />
-                <HeaderModePicker mode={mode} t={t} onPick={chooseMode} />
               </div>
               {/* markazda: logo */}
               <button onClick={() => nav('/')} aria-label="Tekit Sushi"
@@ -539,61 +459,19 @@ export function Header() {
               </div>
             </div>
           </div>
-          {/* 2-qator: 3 ustunli grid — chapda til tugmasi, MARKAZDA buyurtma turi,
-              o'ngda tema almashtirgich. Pill ekranning aniq o'rtasida turadi. */}
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center px-4 pt-1 pb-2.5 max-w-[1240px] mx-auto">
-            {/* Chapda til tugmasi: o'ngdagi tema tugmasi bilan bir xil o'lcham/uslub */}
+          {/* 2-qator: chapda til tugmasi, o'ngda tema almashtirgich.
+              (Ega qarori 2026-12-08: "Buyurtma turi" headerdan olib tashlandi —
+              manzil va turi endi faqat buyurtma berish paytida tanlanadi.) */}
+          <div className="flex items-center justify-between px-4 pt-1 pb-2.5 max-w-[1240px] mx-auto">
             <button onClick={() => { haptic(); setLangOpen(true) }} aria-label={t.language} aria-haspopup="dialog"
-              className="press focus-ring w-11 h-11 justify-self-start grid place-items-center rounded-full bg-[var(--hdr-chip)] active:scale-95 transition-transform">
+              className="press focus-ring w-11 h-11 grid place-items-center rounded-full bg-[var(--hdr-chip)] active:scale-95 transition-transform">
               <FlagOf l={lang} s={22} />
             </button>
-            <div className="min-w-0 justify-self-center max-w-full">
-              <button onClick={toggleSel} aria-expanded={selOpen}
-                className="press focus-ring flex items-center gap-1.5 h-10 pl-4 pr-3 rounded-full bg-[var(--hdr-chip)] text-[14px] font-extrabold text-white active:scale-[.97] transition-transform min-w-0 max-w-full">
-                <span className="truncate">{mode === 'delivery' ? t.fcDel : mode === 'pickup' ? t.fcPick : t.orderType}</span>
-                <span className={`transition-transform duration-150 shrink-0 ${selOpen ? 'rotate-90' : ''}`}><IcChevR s={12} /></span>
-              </button>
-            </div>
-            <div className="justify-self-end"><ThemeToggle variant="header" /></div>
-          </div>
-          {/* Tanlov paneli: OVERLAY — header ostida mutlaq joylashadi, faqat
-              transform/opacity bilan animatsiya qilinadi, header balandligi
-              O'ZGARMAYDI va sahifa qayta joylashmaydi (iOS/Android silliq).
-              Remountsiz: doim DOM'da, visibility/pointer-events bilan boshqariladi. */}
-          <div className={`tk-sel-pop ${selOpen ? 'is-open' : ''} ${selAnim ? 'is-anim' : ''}`}>
-            <div className="px-3 pb-2.5 pt-0.5 max-w-[1240px] mx-auto">
-              <div role="group" aria-label="order-type" className="flex items-center gap-1 rounded-full bg-[var(--hdr-chip)] p-1">
-                {ORDER_MODES.map(m => {
-                  const on = mode === m
-                  return (
-                    <button key={m} aria-pressed={on}
-                      onClick={() => chooseMode(m)}
-                      className={`press focus-ring flex flex-1 items-center justify-center gap-1.5 h-8 rounded-full px-3 text-[12px] font-extrabold whitespace-nowrap transition-colors ${on ? 'bg-[var(--hdr-chip-on)] text-[var(--hdr-chip-on-ink)]' : 'text-white active:bg-white/10'}`}>
-                      {m === 'delivery' ? <IcTruck s={16} /> : <IcStore s={16} />}
-                      {m === 'delivery' ? t.fcDel : t.fcPick}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
+            <ThemeToggle variant="header" />
           </div>
         </header>
       )}
-      <DeliveryModal open={delOpen} onClose={() => setDelOpen(false)} switchTo={() => { setDelOpen(false); setPickOpen(true) }} />
-      <PickupModal open={pickOpen} onClose={() => setPickOpen(false)} switchTo={() => { setPickOpen(false); setDelOpen(true) }} />
       <LangSheet open={langOpen} onClose={() => setLangOpen(false)} />
-      {askOpen && (
-        <InitialChoiceModal
-          open
-          onClose={() => { try { localStorage.setItem('tk-onboarded', '1') } catch {} setAskState(false) }}
-          onPick={(m) => {
-            try { localStorage.setItem('tk-onboarded', '1') } catch {}
-            setAskState(false)
-            // tanlov qilingach mos qadam ochiladi: manzil yoki filial tanlovi
-            if (m === 'delivery') setDelOpen(true); else setPickOpen(true)
-          }}
-        />
-      )}
     </>
   )
 }
