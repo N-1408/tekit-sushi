@@ -27,9 +27,14 @@ const app = express();
 app.disable('x-powered-by');
 
 // vercel.json bilan bir xil xavfsizlik sarlavhalari
+/* CSP Report-Only: hozircha faqat HISOBOT beradi, hech narsani bloklamaydi.
+   Bir hafta brauzer konsolida ogohlantirmasiz chiqsa, Report-Only so'zini
+   olib tashlab majburiy qilamiz. */
+const CSP_REPORT_ONLY = "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org https://*.telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-src https://oauth.telegram.org https://telegram.org; frame-ancestors 'self' https://*.telegram.org https://telegram.org; object-src 'none'; base-uri 'self'";
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY);
   next();
 });
 
