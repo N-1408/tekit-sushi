@@ -8,6 +8,23 @@ export default function AdminReviews() {
   return <Body />
 }
 
+const botLink = (code: string) => `https://t.me/tekitsushi_bot?start=${code}`
+
+/* Clipboard Telegram WebView'da odatda bloklangan: xavfsiz nusxalash */
+async function copyText(text: string): Promise<boolean> {
+  try { await navigator.clipboard?.writeText(text); return true } catch { /* keyingi usul */ }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
+    document.body.appendChild(ta)
+    ta.focus(); ta.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    return ok
+  } catch { return false }
+}
+
 function Body() {
   const { t, showToast } = useStore()
   const a = useAdmin()
@@ -16,6 +33,17 @@ function Body() {
   const [count, setCount] = React.useState('10')
   const [once, setOnce] = React.useState(true)
   const [busy, setBusy] = React.useState(false)
+  const [qrFor, setQrFor] = React.useState<string | null>(null)
+  const [qrUrl, setQrUrl] = React.useState<string | null>(null)
+
+  async function openQr(code: string) {
+    setQrFor(code); setQrUrl(null)
+    try {
+      const QR = (await import('qrcode')).default
+      const url = await QR.toDataURL(botLink(code), { width: 512, margin: 2, color: { dark: '#101821', light: '#ffffff' } })
+      setQrUrl(url)
+    } catch { setQrUrl(null) }
+  }
 
   async function gen() {
     if (busy) return
@@ -32,15 +60,30 @@ function Body() {
     setBusy(false)
   }
 
-  function copy(code: string) {
-    try {
-      navigator.clipboard?.writeText(`https://t.me/tekitsushi_bot?start=${code}`)
-      showToast(t.aRevCopied); haptic()
-    } catch { /* ignore */ }
+  async function copy(code: string) {
+    const ok = await copyText(botLink(code))
+    if (ok) { showToast(t.aRevCopied); haptic('success') }
+    else { await openQr(code); showToast(t.aRevNoCopied) }
+  }
+
+  function download() {
+    if (!qrUrl || !qrFor) return
+    const el = document.createElement('a')
+    el.href = qrUrl; el.download = `${qrFor}.png`; el.click()
+  }
+
+  function share() {
+    if (!qrFor) return
+    const u = `https://t.me/share/url?url=${encodeURIComponent(botLink(qrFor))}`
+    const tg = (window as any).Telegram?.WebApp
+    if (tg?.openTelegramLink) tg.openTelegramLink(u)
+    else window.open(u, '_blank')
   }
 
   const day = (d: any) => { try { return new Date(d).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) } catch { return '' } }
   const stars = (n: number) => '★★★★★'.slice(0, Math.max(0, Math.min(5, n))) + '☆☆☆☆☆'.slice(0, Math.max(0, 5 - n))
+
+  const miniBtn = 'h-[42px] px-3 rounded-[14px] border text-[12px] font-extrabold whitespace-nowrap'
 
   return (
     <div className="pb-28">
@@ -65,11 +108,12 @@ function Body() {
             codes.length === 0 ? (
               <div className="mt-3 text-center text-[14px] font-semibold text-[var(--mut)]">— {t.aRevNoCodes} —</div>
             ) : codes.map(c => (
-              <div key={c.code} className="flex items-center gap-3 bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 h-[56px]">
+              <div key={c.code} className="flex items-center gap-2 bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 h-[56px]">
                 <span className="font-mono font-bold text-[13.5px] text-[var(--ink)] flex-1 truncate">{c.code}</span>
                 {!!c.used_at && <span className="text-[10px] font-extrabold text-[var(--mut)] border border-navy-line rounded-full px-2 py-0.5">✓</span>}
                 <span className="text-[11px] font-bold text-[var(--mut3)] whitespace-nowrap">{day(c.created_at)}</span>
-                <button onClick={() => copy(c.code)} className="text-[11px] font-extrabold text-[var(--btn)] px-2 py-1 whitespace-nowrap">{t.aRevCopy}</button>
+                <button onClick={() => copy(c.code)} className="text-[11px] font-extrabold text-[var(--btn)] px-1.5 py-1 whitespace-nowrap">{t.aRevCopy}</button>
+                <button onClick={() => openQr(c.code)} className="text-[11px] font-extrabold text-[var(--btn)] px-1.5 py-1 whitespace-nowrap">{t.aRevQr}</button>
               </div>
             ))}
         </div>
@@ -94,6 +138,23 @@ function Body() {
             ))}
         </div>
       </div>
+
+      {qrFor && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center px-4 pb-6" onClick={() => setQrFor(null)}>
+          <div className="bg-[var(--panel)] border border-navy-line rounded-[22px] p-4 w-full max-w-[340px]" onClick={e => e.stopPropagation()}>
+            <div className="text-center font-mono font-extrabold text-[14px] text-[var(--ink)]">{qrFor}</div>
+            {qrUrl
+              ? <img src={qrUrl} alt="QR" className="mx-auto mt-3 w-[216px] h-[216px] rounded-[14px]" />
+              : <div className="mx-auto mt-3 w-[216px] h-[216px] rounded-[14px] bg-white/60 animate-pulse" />}
+            <div className="mt-3 text-center text-[11.5px] font-semibold text-[var(--mut)] break-all select-text">{botLink(qrFor)}</div>
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              <button onClick={download} className={`${miniBtn} bg-transparent text-[var(--mut)] border-navy-line`}>{t.aRevDownload}</button>
+              <button onClick={share} className={`${miniBtn} bg-[var(--btn)] text-[var(--btn-ink)] border-transparent`}>{t.aRevShare}</button>
+              <button onClick={async () => { if (await copyText(botLink(qrFor))) { showToast(t.aRevCopied); haptic('success') } }} className={`${miniBtn} bg-transparent text-[var(--mut)] border-navy-line`}>{t.aRevCopy}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
