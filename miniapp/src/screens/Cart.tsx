@@ -130,11 +130,11 @@ export default function Cart({ variant = 'page', onCheckout }: { variant?: 'page
       {!panel && <TopBar title={t.tabCart} right={<div />} dense />}
       {/* Biriktirilgan buyurtma paneli: pastki navbar ustida doim ko'rinadi.
           Jami chapda, tugma o'ngda; mobil uchun (desktopda yon panel bor). */}
-      {/* Brend ko'k gradientli bar: oq matn, o'ngda oq tugma — menyu
-          uslubidan ajralib turadigan jozibor zakaz paneli (ega tanlovi). */}
+      {/* Brend ko'k bar (qattiq rang, gradientsiz — ega tanlovi 2026-12-08):
+          oq matn, o'ngda oq tugma. */}
       {!panel && lines.length > 0 && (
         <div className="fixed inset-x-3.5 z-[39] lg:hidden flex items-center justify-between gap-3 rounded-[22px] p-2.5 pl-4 text-white"
-          style={{ bottom: 'calc(94px + var(--sab))', background: 'linear-gradient(135deg, #1D2FBF 0%, var(--btn) 55%, #0B1470 100%)', boxShadow: '0 18px 40px -12px rgba(15,30,154,.55)' }}>
+          style={{ bottom: 'calc(94px + var(--sab))', background: 'var(--btn)', boxShadow: '0 18px 40px -12px rgba(15,30,154,.55)' }}>
           <div className="min-w-0">
             <div className="text-[10.5px] font-bold leading-tight" style={{ color: 'rgba(255,255,255,.72)' }}>{t.total}</div>
             <div className="text-[16px] font-extrabold tabular-nums whitespace-nowrap leading-tight">

@@ -460,10 +460,8 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
             {err && <div className="text-[14px] font-bold text-red-500 text-center">{err}</div>}
           <div className={panel ? 'px-4 mt-5' : 'px-4 mt-5 lg:px-0'}>
             <button disabled={!valid || busy} onClick={submit}
-              className="press w-full py-4 rounded-2xl text-[16px] font-extrabold text-white flex items-center justify-center gap-2 transition-all disabled:opacity-40 active:scale-[.99] shadow-[0_12px_26px_-10px_rgba(15,30,154,.7)]"
-              style={{ background: 'linear-gradient(135deg, #1D2FBF 0%, var(--btn) 55%, #0B1470 100%)' }}>
+              className="press focus-ring w-full py-4 rounded-2xl bg-navy text-white text-[16px] font-extrabold flex items-center justify-center disabled:opacity-40 active:scale-[.99] transition-transform shadow-[0_10px_22px_-8px_rgba(15,30,154,.6)]">
               {busy ? '…' : t.confirmOrder}
-              {!busy && <IcChevR s={17} />}
             </button>
           </div>
           </div>
