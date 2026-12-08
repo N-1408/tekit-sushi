@@ -18,6 +18,8 @@ import AdminItemForm from './screens/admin/AdminItemForm'
 import AdminPromos from './screens/admin/AdminPromos'
 import AdminFeedback from './screens/admin/AdminFeedback'
 import AdminCoins from './screens/admin/AdminCoins'
+import AdminReviews from './screens/admin/AdminReviews'
+import Review from './screens/Review'
 import { AdminShell, AdminGate } from './screens/admin/common'
 import { TabBar, ProductSheet, FloatingCart, ScrollTop, GiftProgress, useIsWide, useCartPanelOpen, setCartPanelOpen, useOrdersPanelOpen, setOrdersPanelOpen, useProfilePanelOpen, setProfilePanelOpen, IcChevL } from './components/ui'
 import Onboarding from './screens/Onboarding'
@@ -25,6 +27,22 @@ import { useStore } from './lib/store'
 import { lockPageScroll } from './lib/scrolllock'
 import { initBackButton, useBackLayer } from './lib/backstack'
 import { LoadingScreen, OfflineBanner } from './components/status'
+
+/* /review_telegram: doimiy Telegram sharh havolasi. VPSda server 302 beradi;
+   Vercel/tekit.uzda shu SPA yo'naltirishi ishlaydi. Ochildi hisobi yoziladi. */
+function TgReviewRedirect() {
+  const { t } = useStore()
+  React.useEffect(() => {
+    try { fetch('/api/me?type=review-click&kind=tg', { method: 'POST', keepalive: true } as RequestInit) } catch {}
+    const tm = setTimeout(() => { window.location.replace('https://t.me/tekitsushi_bot?start=review') }, 300)
+    return () => clearTimeout(tm)
+  }, [])
+  return (
+    <div className="min-h-[100dvh] bg-[var(--bg)] flex items-center justify-center">
+      <p className="text-[14px] font-bold text-[var(--mut)]">{t.aRevGo}</p>
+    </div>
+  )
+}
 
 /* Desktop savat yon paneli (lg+): FloatingCart ochadi. Yopish: overlay,
    Escape yoki Telegramning native BackButton tugmasi (tarixga qaytmaydi). */
@@ -202,6 +220,8 @@ export default function App() {
   const booting = !isAdmin && !userChecked
 
   const wide = !isAdmin && !loc.pathname.startsWith('/p/')
+  /* /review: QR sharh ekrani — tabbar va suzuvchi elementlarsiz */
+  const bare = isAdmin || loc.pathname === '/review'
 
   /* Bepul yetkazib berish halqasi va suzuvchi savat DOIM ko'rinadi va joyida
      qotadi: skroll yo'nalishi bo'yicha yashirish (html[data-floats]) bekor
@@ -209,7 +229,7 @@ export default function App() {
 
   return (
     <>
-      <div className={wide ? 'lg:max-w-[1240px] lg:mx-auto' : undefined}>
+      <div className={wide ? 'lg:max-w-[1240px] lg:mx-auto' : undefined} style={{ paddingTop: 'var(--tg-csa-top, env(safe-area-inset-top))' }}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/cat/:cat" element={<Cat />} />
@@ -232,23 +252,26 @@ export default function App() {
         <Route path="/admin/promos" element={<AdminShell><AdminPromos /></AdminShell>} />
         <Route path="/admin/fikrlar" element={<AdminShell><AdminFeedback /></AdminShell>} />
         <Route path="/admin/coins" element={<AdminShell><AdminCoins /></AdminShell>} />
+        <Route path="/admin/reviews" element={<AdminShell><AdminReviews /></AdminShell>} />
+        <Route path="/review" element={<Review />} />
+        <Route path="/review_telegram" element={<TgReviewRedirect />} />
       </Routes>
       </div>
       {!isAdmin && booting && <LoadingScreen />}
       <OfflineBanner />
       <OrdersPoll />
       <ScrollRestorer />
-      {!isAdmin && !booting && ob && <Onboarding />}
-      {!isAdmin && <>
+      {!bare && !booting && ob && <Onboarding />}
+      {!bare && <>
         <TabBar />
         {/* uchala suzuvchi boshqaruv bitta qatorda, o'lchamlari bir xil */}
         <div className="floating-row-left"><ScrollTop /></div>
         <div className="floating-row-right"><GiftProgress /><FloatingCart /></div>
       </>}
-      {!isAdmin && <ProductSheet />}
-      {!isAdmin && <CartDrawer />}
-      {!isAdmin && <OrdersDrawer />}
-      {!isAdmin && <ProfileDrawer />}
+      {!bare && <ProductSheet />}
+      {!bare && <CartDrawer />}
+      {!bare && <OrdersDrawer />}
+      {!bare && <ProfileDrawer />}
       {toast && <div className="anim-toast fixed bottom-28 left-1/2 -translate-x-1/2 lg:left-1/2 z-[60] bg-navy text-white text-[13px] font-bold px-5 py-3 rounded-2xl shadow-xl whitespace-nowrap">{toast}</div>}
     </>
   )

@@ -147,7 +147,7 @@ export async function tgOAuthStart(): Promise<void> {
 
 /* Qaytishda URL'dagi code+state bilan loginni tugatish.
    ok | pending | fail | null (callback emas) */
-export async function tgOAuthFinish(): Promise<'ok' | 'pending' | 'fail' | null> {
+export async function tgOAuthFinish(): Promise<{ status: 'ok' | 'pending' | 'fail'; error?: string } | null> {
   const q = new URLSearchParams(location.search)
   const code = q.get('code')
   const state = q.get('state')
@@ -155,12 +155,13 @@ export async function tgOAuthFinish(): Promise<'ok' | 'pending' | 'fail' | null>
   let saved: { verifier: string; state: string } | null = null
   try { saved = JSON.parse(sessionStorage.getItem('tk-tg-ov') || 'null') } catch {}
   history.replaceState(null, '', location.pathname)
-  if (!saved || saved.state !== state) return 'fail'
+  if (!saved || saved.state !== state) return { status: 'fail', error: 'state' }
   try { sessionStorage.removeItem('tk-tg-ov') } catch {}
   /* Bot bilan admin kirishida token almashinuvi URL boshlanishdagi bilan
      bir xil bo'lishi shart (Telegram mos kelishini talab qiladi). */
   const j = await tgLogin(code, saved.verifier, `${location.origin}/`)
-  return j.ok ? 'ok' : (j.pending ? 'pending' : 'fail')
+  if (j.ok) return { status: 'ok' }
+  return { status: j.pending ? 'pending' : 'fail', error: j.pending ? undefined : (j.error || 'unknown') }
 }
 
 /* ---- Mijoz uchun OIDC kirish (scope user): Onboarding'dan ---- */

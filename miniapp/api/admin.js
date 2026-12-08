@@ -1,10 +1,12 @@
+import crypto from 'crypto';
 import { getPool } from './_db.js';import { createDelivery } from './_delivery.js';
 import { notifyUser } from './_notify.js';
 import { tgUserFrom, cors, failGuard, recordFail, safeEqual, rateLimit } from './_verify.js';
-import { readSession, makeSessionToken, sessionCookieHeader } from './_session.js';
+import { readSession, makeSessionToken, sessionCookieHeader, sessionEnabled } from './_session.js';
 import { handleAuth } from './_auth.js';
 import { handleIikoStatus } from './_iiko-status.js';
 import { handleBotWebhook } from './_bot-webhook.js';
+import { ensureReviewTables, genReviewCodes } from './_reviews.js';
 import { syncMenu } from './_iiko.js';
 import { ensureCoinsSchema, onOrderDone, onOrderCancelled } from './_coins.js';
 const pwLoginEnabled = () => String(process.env.ADMIN_PASSWORD_LOGIN || '0').trim() !== '0';
@@ -190,6 +192,45 @@ async function buildStats(P, days) {
   }
 }
 
+
+// Admin kirish: telefon raqam (login) + parol. Raqam bazadagi admin profilidan
+// tekshiriladi (bot_users.role='admin', phone ustuni), parol ADMIN_PASSWORD bilan.
+// Kod yuborilmaydi. Muvaffaqiyatda Telegram sessiyasi bilan bir xil admin sessiyasi ochiladi.
+const phoneDigits = (p) => {
+  let d = String(p || '').replace(/\D/g, '');
+  if (d.length === 9) d = '998' + d;
+  else if (d.length === 11 && d.startsWith('8')) d = '998' + d.slice(1);
+  return /^998\d{9}$/.test(d) ? d : null;
+};
+
+
+async function adminByPhone(P, phone) {
+  const r = await P.query(`SELECT tg_id, phone FROM bot_users WHERE role='admin' AND phone IS NOT NULL`);
+  for (const row of r.rows) if (phoneDigits(row.phone) === phone) return row.tg_id;
+  return null;
+}
+
+async function handlePhoneAuth(req, res) {
+  cors(res, 'GET, POST, OPTIONS');
+  const P = getPool();
+  if (req.method === 'GET') {
+    let ok = false;
+    try { ok = !!(await P.query(`SELECT 1 FROM bot_users WHERE role='admin' AND phone IS NOT NULL LIMIT 1`)).rowCount; } catch { /* no-op */ }
+    return res.status(200).json({ ok: true, phone_login: ok });
+  }
+  if (req.method !== 'POST') return res.status(405).json({ ok: false });
+  if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ ok: false, error: 'ADMIN_PASSWORD sozlanmagan' });
+  if (!(await rateLimit(req, 'admin_phone_login', 5, 60 * 1000))) return res.status(429).json({ ok: false, error: 'wait' });
+  const phone = phoneDigits(req.body?.phone);
+  if (!phone) return res.status(400).json({ ok: false, error: 'bad phone' });
+  const tgId = await adminByPhone(P, phone);
+  if (!tgId) return res.status(403).json({ ok: false, error: 'phone not allowed' });
+  if (!safeEqual(String(req.body?.password || ''), process.env.ADMIN_PASSWORD)) return res.status(401).json({ ok: false, error: 'bad password' });
+  if (!sessionEnabled()) return res.status(503).json({ ok: false, error: 'session secret missing' });
+  res.setHeader('Set-Cookie', sessionCookieHeader(makeSessionToken(Number(tgId)), req.headers['x-forwarded-proto'] === 'https'));
+  return res.status(200).json({ ok: true });
+}
+
 export const maxDuration = 60;
 
 export default async (req, res) => {
@@ -197,6 +238,7 @@ export default async (req, res) => {
   if (req.method === 'OPTIONS') return res.status(204).end();
   // Hobby rejada 12 funksiya limiti: auth va iiko-status alohida emas, shu yerda ichki yo'nalish
   if (req.query && req.query.type === 'auth') return handleAuth(req, res);
+  if (req.query && req.query.type === 'phone-auth') return handlePhoneAuth(req, res);
   if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ ok: false, error: 'ADMIN_PASSWORD sozlanmagan' });
   if (req.query && req.query.type === 'iiko-status') {
     if (!(await check(req, res))) return res.status(401).json({ ok: false, error: 'auth' });
@@ -211,13 +253,15 @@ export default async (req, res) => {
   if (!okSchema) return res.status(500).json({ ok: false, error: 'DB xato' });
   const P = getPool();
   await ensureCoinsSchema(); // coin_txs, feedback, bot_states va coin ustunlari
+  /* QR sharh jadvallari (birinchi chaqiriqda yaratiladi, xatosi jim o'tadi) */
+  await ensureReviewTables();
 
   if (req.method === 'GET') {
     if (!(await check(req, res))) return res.status(401).json({ ok: false, error: 'auth' });
     const action = str(req.query.action || 'orders', 20);
     try {
       if (action === 'bootstrap') {
-        const [o, st, catsR, itemsR, promosR, riskR, syncR] = await Promise.all([
+        const [o, st, catsR, itemsR, promosR, riskR, syncR, revR, revCR, clickR] = await Promise.all([
           P.query(`SELECT id, created_at, name, phone, address, branch, delivery_type, payment, total, status, status_note,
                           items, note, delivery_time, promo_code, discount, iiko_order_id, iiko_error,
                           delivery_provider, delivery_status, delivery_fee, delivery_data, payment_status, payment_url,
@@ -229,6 +273,9 @@ export default async (req, res) => {
           P.query(`SELECT code, percent, active FROM promos ORDER BY code`),
           P.query(`SELECT phone, count(*)::int AS cancels FROM orders WHERE status = 'cancelled' GROUP BY phone`),
           P.query(`SELECT value FROM settings WHERE key = 'iiko_last_sync'`),
+          P.query(`SELECT r.id, r.code, r.tg_id, r.name, r.rating, r.text, r.created_at, COALESCE(NULLIF(r.phone, ''), b.phone) AS phone FROM reviews r LEFT JOIN bot_users b ON b.tg_id::text = r.tg_id::text ORDER BY r.id DESC LIMIT 200`),
+          P.query(`SELECT code, once, created_at, used_at FROM review_codes ORDER BY created_at DESC LIMIT 200`),
+          P.query(`SELECT kind, COUNT(*)::int AS total, COUNT(*) FILTER (WHERE created_at > now() - interval '24 hours')::int AS today FROM review_clicks GROUP BY kind`),
         ]);
         return res.status(200).json({
           ok: true,
@@ -237,6 +284,9 @@ export default async (req, res) => {
           cats: catsR.rows,
           items: itemsR.rows,
           promos: promosR.rows,
+          reviews: revR.rows,
+          review_codes: revCR.rows,
+          clicks: clickR.rows.reduce((m, r) => ((m[r.kind] = { total: r.total, today: r.today }), m), {}),
           risk: Object.fromEntries(riskR.rows.map(r => [r.phone, r.cancels])),
           iikoLastSync: (() => { try { return JSON.parse(syncR.rows[0]?.value || 'null'); } catch { return null; } })(),
         });
@@ -558,6 +608,23 @@ export default async (req, res) => {
         await P.query('UPDATE menu_categories SET sort = $2 WHERE slug = $1', [A.slug, newA]);
         await P.query('UPDATE menu_categories SET sort = $2 WHERE slug = $1', [B.slug, A.sort]);
         return res.status(200).json({ ok: true });
+      }
+
+      // ---- reviews (QR sharh) ----
+      if (act === 'review_gen') {
+        const count = Math.min(200, Math.max(1, Math.round(num(b.count, 0))));
+        if (!count) return res.status(400).json({ ok: false, error: 'soni xato' });
+        const codes = await genReviewCodes(count, b.once === true);
+        if (!codes) return res.status(500).json({ ok: false, error: 'DB xato' });
+        return res.status(200).json({ ok: true, codes });
+      }
+
+      if (act === 'review_delete') {
+        const code = str(b.code, 32);
+        if (!/^rev_[A-Za-z0-9]{1,16}$/.test(code)) return res.status(400).json({ ok: false, error: 'kod xato' });
+        const p = getPool(); if (!p) return res.status(500).json({ ok: false, error: 'DB xato' });
+        const r = await p.query('DELETE FROM review_codes WHERE code = $1', [code]);
+        return res.status(200).json({ ok: true, deleted: r.rowCount });
       }
 
       // ---- promos ----

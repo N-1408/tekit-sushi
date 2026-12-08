@@ -59,7 +59,7 @@ export async function adminSession(): Promise<boolean> {
   } catch { return false }
 }
 
-export async function tgLogin(code: string, verifier: string, redirectUri: string, scope?: 'admin' | 'user'): Promise<{ ok: boolean; pending?: boolean; role?: string; tg_id?: number; name?: string }> {
+export async function tgLogin(code: string, verifier: string, redirectUri: string, scope?: 'admin' | 'user'): Promise<{ ok: boolean; pending?: boolean; error?: string; role?: string; tg_id?: number; name?: string }> {
   const r = await fetch(`${API_BASE}/api/auth`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'tg-login', code, code_verifier: verifier, redirect_uri: redirectUri, scope }),
@@ -68,7 +68,7 @@ export async function tgLogin(code: string, verifier: string, redirectUri: strin
 }
 
 /* Telegram Login Widget (rasmiy skript) natijasi bilan kirish */
-export async function tgWidgetLogin(user: any, scope?: 'user'): Promise<{ ok: boolean; pending?: boolean; role?: string; tg_id?: number; name?: string }> {
+export async function tgWidgetLogin(user: any, scope?: 'user'): Promise<{ ok: boolean; pending?: boolean; error?: string; role?: string; tg_id?: number; name?: string }> {
   const r = await fetch(`${API_BASE}/api/auth`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'widget-login', user, scope }),
@@ -145,4 +145,21 @@ export async function custOtpVerify(phoneD: string, code: string, name?: string)
   const j = await r.json().catch(() => ({} as any))
   if (!r.ok || !j.ok) throw Object.assign(new Error(j?.error || 'fail'), { code: j?.error })
   return j.customer as Cust
+}
+
+// QR sharh (reviews)
+export async function checkReviewCode(code: string): Promise<{ found: boolean; once: boolean; used: boolean }> {
+  const r = await fetch(`${API_BASE}/api/me?type=review-code&code=${encodeURIComponent(code)}`)
+  if (!r.ok) throw new Error('review failed')
+  const j = await r.json()
+  return j as { found: boolean; once: boolean; used: boolean }
+}
+
+export async function submitReview(code: string, rating: number, text: string): Promise<{ ok: boolean; error?: string }> {
+  const r = await fetch(`${API_BASE}/api/me?type=review-submit`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ type: 'review-submit', code, rating, text }),
+  })
+  const j = await r.json().catch(() => ({ ok: false, error: 'server' }))
+  return j as { ok: boolean; error?: string }
 }

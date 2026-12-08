@@ -13,8 +13,9 @@ export type AdminData = {
   orders: any[]; stats: any; cats: any[]; items: any[]; promos: any[]
   risk?: Record<string, number>; settings?: Record<string, string>
   iikoLastSync?: any
+  reviews?: any[]; review_codes?: any[]
 }
-const EMPTY_DATA: AdminData = { orders: [], stats: null, cats: [], items: [], promos: [] }
+const EMPTY_DATA: AdminData = { orders: [], stats: null, cats: [], items: [], promos: [], reviews: [], review_codes: [] }
 
 export type AdminCtx = {
   key: string; roleOk: boolean; uid?: number
@@ -34,12 +35,16 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
   const [key, setKey] = React.useState(() => { try { return localStorage.getItem('tk-admin') || '' } catch { return '' } })
   const [wasOk] = React.useState(() => { try { return localStorage.getItem('tk-admin-ok') === '1' } catch { return false } })
   const { roleReady } = useStore()
-  const [input, setInput] = React.useState('')
-  const [err, setErr] = React.useState('')
+  const [phoneLogin, setPhoneLogin] = React.useState(false)
+  const [phone, setPhone] = React.useState('')
+  const [ppass, setPpass] = React.useState('')
+  const [pbusy, setPbusy] = React.useState(false)
+  const [perr, setPerr] = React.useState('')
   const { t } = useStore()
   const [sessOk, setSessOk] = React.useState(false)
   const [oauthOk, setOauthOk] = React.useState(tgOAuthConfigured())
   const [tgState, setTgState] = React.useState<'' | 'pending' | 'fail'>('')
+  const [tgErr, setTgErr] = React.useState<string | null>(null)
   const [checking, setChecking] = React.useState(true)
   const [data, setData] = React.useState<AdminData | null>(() => {
     try { const v = localStorage.getItem('tk-admin-data'); return v ? JSON.parse(v) : null } catch { return null }
@@ -69,10 +74,27 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
   }, [])
 
   React.useEffect(() => {
-    if (roleOk) { try { localStorage.setItem('tk-admin-ok', '1') } catch {} ; setErr(''); return }
-    if (!key) { setErr(''); return }
+    if (roleOk) { try { localStorage.setItem('tk-admin-ok', '1') } catch {}; return }
+    if (!key) return
     verify(key).then(ok => { if (!ok) { try { localStorage.removeItem('tk-admin') } catch {}; setKey('') } })
   }, [roleOk, key, verify])
+  // Telefon bilan kirish: bazada telefon raqami bor admin bormi — serverdan so'raymiz
+  React.useEffect(() => {
+    let alive = true
+    fetch('/api/admin?type=phone-auth').then(r => r.ok ? r.json() : null).then(j => {
+      if (alive && j?.ok && j.phone_login) setPhoneLogin(true)
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  const phoneLoginSubmit = React.useCallback(async () => {
+    setPbusy(true); setPerr('')
+    try {
+      const r = await fetch('/api/admin?type=phone-auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, password: ppass }) })
+      const j = await r.json().catch(() => null)
+      if (j?.ok) { setSessOk(true); haptic('success') } else { setPerr(t.aPhoneErr); haptic('error') }
+    } catch { setPerr(t.aPhoneErr) } finally { setPbusy(false) }
+  }, [phone, ppass, t])
 
   // Brauzer sessiyasi (Telegram Login cookie) va OAuth qaytishi
   React.useEffect(() => {
@@ -81,8 +103,8 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
       try {
         const res = await tgOAuthFinish()
         if (!alive) return
-        if (res === 'ok') setSessOk(true)
-        else if (res) setTgState(res)
+        if (res?.status === 'ok') setSessOk(true)
+        else if (res) { setTgState(res.status); if (res.status === 'fail') setTgErr(res.error || null) }
       } catch {}
       try { if (await adminSession()) { if (alive) setSessOk(true) } } catch {}
       if (alive) setChecking(false)
@@ -104,7 +126,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
       if (!r.ok) return
       const j = await r.json()
       if (j?.ok) {
-        const n: AdminData = { orders: j.orders || [], stats: j.stats || null, cats: j.cats || [], items: j.items || [], promos: j.promos || [] }
+        const n: AdminData = { orders: j.orders || [], stats: j.stats || null, cats: j.cats || [], items: j.items || [], promos: j.promos || [], reviews: j.reviews || [], review_codes: j.review_codes || [] }
         setData(n)
         try { localStorage.setItem('tk-admin-data', JSON.stringify(n)) } catch {}
       }
@@ -126,7 +148,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
       if (!r.ok) return
       const j = await r.json()
       if (j?.ok) {
-        const n: AdminData = { orders: j.orders || [], stats: j.stats || null, cats: j.cats || [], items: j.items || [], promos: j.promos || [] }
+        const n: AdminData = { orders: j.orders || [], stats: j.stats || null, cats: j.cats || [], items: j.items || [], promos: j.promos || [], reviews: j.reviews || [], review_codes: j.review_codes || [] }
         setData(n)
         try { localStorage.setItem('tk-admin-data', JSON.stringify(n)) } catch {}
       }
@@ -164,20 +186,27 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
             </>
           )}
           {tgState === 'pending' && <div className="mt-3 text-center text-[12.5px] font-bold">{t.aTgPending}</div>}
-          {tgState === 'fail' && <div className="mt-2 text-center text-[12.5px] font-bold a-bad-text">{t.aTgErr}</div>}
+          {tgState === 'fail' && <div className="mt-2 text-center text-[12.5px] font-bold a-bad-text">{tgFailText(tgErr, t)}</div>}
           <a href="https://t.me/tekitsushi_bot" target="_blank" rel="noreferrer"
             className="mt-3 block text-center text-[12.5px] font-bold text-[#229ED9] hover:underline">{t.aTgOpenBot} · @tekitsushi_bot</a>
+          
           <div className="mt-5 flex items-center gap-3 text-[11px] font-bold text-[var(--mut)]">
             <span className="h-px flex-1 bg-[var(--line2)]" /><span>yoki</span><span className="h-px flex-1 bg-[var(--line2)]" />
           </div>
-          <p className="mt-4 text-center text-[13px] font-semibold text-[var(--mut3)]">{t.adminPass}</p>
-          <input value={input} onChange={e => setInput(e.target.value)} type="password"
-            className="mt-2.5 w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium outline-none focus:border-[var(--btn)]" placeholder="••••••••" />
-          <button onClick={async () => { const ok = await verify(input); if (ok) { setKey(input); haptic('success') } else { setErr('x'); haptic('error') } }}
-            className="press mt-3 w-full py-3.5 rounded-2xl bg-[var(--btn)] text-[var(--btn-ink)] text-[15px] font-extrabold shadow-[0_10px_22px_-8px_rgba(15,30,154,.6)] active:scale-[.98] transition-transform">
-            {t.login}
-          </button>
-          {err && <div className="mt-2 text-center text-[12.5px] font-bold a-bad-text">{t.wrongPass}</div>}
+          {phoneLogin && (
+            <>
+              <p className="mt-4 text-center text-[13px] font-semibold text-[var(--mut3)]">{t.aPhone}</p>
+              <input value={phone} onChange={e => setPhone(e.target.value)} type="tel" inputMode="numeric"
+                className="mt-2.5 w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium outline-none focus:border-[var(--btn)]" placeholder="+998 90 123 45 67" />
+              <input value={ppass} onChange={e => setPpass(e.target.value)} type="password"
+                className="mt-2.5 w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium outline-none focus:border-[var(--btn)]" placeholder="••••••••" />
+              <button onClick={() => { void phoneLoginSubmit() }} disabled={pbusy}
+                className="press mt-3 w-full py-3.5 rounded-2xl bg-[var(--btn)] text-[var(--btn-ink)] text-[15px] font-extrabold shadow-[0_10px_22px_-8px_rgba(15,30,154,.6)] active:scale-[.98] transition-transform disabled:opacity-60">
+                {t.login}
+              </button>
+              {perr && <div className="mt-2 text-center text-[12.5px] font-bold a-bad-text">{perr}</div>}
+            </>
+          )}
         </div>
       </div>
     )
@@ -348,6 +377,16 @@ const TAB_ICON: Record<string, JSX.Element> = {
   access: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>,
   fikrlar: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>,
   coins: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 6.5v11M9 9c0-1.4 1.3-2.5 3-2.5s3 1.1 3 2.5c0 2.7-6 1.8-6 4.5 0 1.4 1.3 2.5 3 2.5s3-1.1 3-2.5" /></svg>,
+  reviews: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" /></svg>,
+}
+
+/* Telegram kirish xatosini tushunarli qilib ko'rsatish. */
+function tgFailText(err: string | null, t: any): string {
+  if (err === 'invalid_client') return t.aTgErrClient
+  if (err === 'state') return t.aTgErrState
+  if (err === 'rate') return t.aTgErrRate
+  if (err && err !== 'unknown') return `${t.aTgErr} (${err})`
+  return t.aTgErr
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -371,6 +410,7 @@ function AdminSidebar() {
     { id: 'fikrlar', to: '/admin/fikrlar', label: t.aTabF, icon: TAB_ICON.fikrlar },
     { id: 'coins', to: '/admin/coins', label: t.aTabCoins, icon: TAB_ICON.coins },
     { id: 'promos', to: '/admin/promos', label: t.aTabP, icon: TAB_ICON.promos },
+    { id: 'reviews', to: '/admin/reviews', label: t.aTabR, icon: TAB_ICON.reviews },
     { id: 'dash', to: '/admin/dash', label: t.aTabD, icon: TAB_ICON.dash },
     { id: 'customers', to: '/admin/customers', label: t.aTabC, icon: TAB_ICON.customers },
     { id: 'access', to: '/admin/access', label: t.aTabA, icon: TAB_ICON.access },
@@ -419,6 +459,7 @@ function AdminTabBar() {
     { id: 'orders', to: '/admin', label: t.aTabO, icon: 'orders' },
     { id: 'menu', to: '/admin/menu', label: t.aTabM, icon: 'menu' },
     { id: 'promos', to: '/admin/promos', label: t.aTabP, icon: 'promos' },
+    { id: 'reviews', to: '/admin/reviews', label: t.aTabR, icon: 'reviews' },
     { id: 'dash', to: '/admin/dash', label: t.aTabD, icon: 'dash' },
     { id: 'customers', to: '/admin/customers', label: t.aTabC, icon: 'customers' },
     { id: 'access', to: '/admin/access', label: t.aTabA, icon: 'access' },
@@ -427,7 +468,9 @@ function AdminTabBar() {
   /* Mijoz taraf Navbar bilan bir xil dizayn (faol tab: ikonka + matn pillasi) */
   return (
     <nav className="tk-tabbar lg:hidden" aria-label="admin">
-      <div className="tk-tab-pill">
+      <div className="tk-tab-pill tk-tab-pill-7">
+        <span className="tk-tab-ind" aria-hidden="true"
+          style={{ transform: `translateX(${Math.max(onIdx, 0) * 100}%)`, opacity: onIdx < 0 ? 0 : 1 }} />
         {tabs.map(tb => {
           const act = on(tb.to)
           return (

@@ -32,32 +32,33 @@ const b64ToBuf = (s) => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '
 /* id_token'ni tekshirish (RS256, JWKS). claims yoki null. */
 async function verifyIdToken(token) {
   const parts = String(token || '').split('.');
-  if (parts.length !== 3) return null;
+  if (parts.length !== 3) { console.error('tg-login: id token rejected: not a jwt'); return null; }
   let header, claims;
   try {
     header = JSON.parse(b64ToBuf(parts[0]).toString('utf8'));
     claims = JSON.parse(b64ToBuf(parts[1]).toString('utf8'));
   } catch {
+    console.error('tg-login: id token rejected: unparsable');
     return null;
   }
-  if (header?.alg !== 'RS256' || !header?.kid) return null;
+  if (header?.alg !== 'RS256' || !header?.kid) { console.error('tg-login: id token rejected: alg/kid', header?.alg, !!header?.kid); return null; }
   const key = (await getJwks()).find((k) => k.kid === header.kid);
-  if (!key) return null;
+  if (!key) { console.error('tg-login: id token rejected: unknown kid', header?.kid); return null; }
   const pub = crypto.createPublicKey({ key: { kty: 'RSA', n: key.n, e: key.e }, format: 'jwk' });
-  if (!crypto.verify('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), pub, b64ToBuf(parts[2]))) return null;
+  if (!crypto.verify('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), pub, b64ToBuf(parts[2]))) { console.error('tg-login: id token rejected: bad signature'); return null; }
   const clientId = await resolveClientId();
-  if (!clientId) return null;
-  if (claims.iss !== OIDC_ISS) return null;
-  if (String(claims.aud) !== clientId) return null;
-  if (!claims.exp || Date.now() / 1000 > Number(claims.exp)) return null;
-  if (!claims.id) return null;
+  if (!clientId) { console.error('tg-login: id token rejected: no client id'); return null; }
+  if (claims.iss !== OIDC_ISS) { console.error('tg-login: id token rejected: iss', claims.iss); return null; }
+  if (String(claims.aud) !== clientId) { console.error('tg-login: id token rejected: aud', String(claims.aud)); return null; }
+  if (!claims.exp || Date.now() / 1000 > Number(claims.exp)) { console.error('tg-login: id token rejected: expired'); return null; }
+  if (!claims.id) { console.error('tg-login: id token rejected: no id claim'); return null; }
   return claims;
 }
 
 async function exchangeCode(code, code_verifier, redirect_uri) {
   const clientId = await resolveClientId();
   const secret = process.env.TELEGRAM_LOGIN_CLIENT_SECRET || '';
-  if (!clientId || !secret || !code) return null;
+  if (!clientId || !secret || !code) { console.error('tg-login: exchange precheck', { hasClientId: !!clientId, hasSecret: !!secret, hasCode: !!code }); return { idToken: null, tgError: 'not_configured' }; }
   const body = new URLSearchParams({
     grant_type: 'authorization_code',
     code,
@@ -73,9 +74,10 @@ async function exchangeCode(code, code_verifier, redirect_uri) {
     },
     body,
   });
-  if (!r.ok) return null;
+  if (!r.ok) { console.error('tg-login: token exchange failed', r.status, (await r.text()).slice(0, 200)); return { idToken: null, tgError: 'exchange_failed' }; }
   const j = await r.json();
-  return j?.id_token || null;
+  if (!j?.id_token) { console.error('tg-login: token response has no id_token', JSON.stringify(j).slice(0, 200)); return { idToken: null, tgError: j?.error || 'unknown' }; }
+  return { idToken: j.id_token, tgError: null };
 }
 
 let botInfoCache = null;
@@ -273,10 +275,10 @@ export async function handleAuth(req, res) {
 
     if (action === 'tg-login') {
       try {
-        const idToken = await exchangeCode(b.code, b.code_verifier, b.redirect_uri);
-        if (!idToken) return res.status(401).json({ ok: false, error: 'auth' });
-        const claims = await verifyIdToken(idToken);
-        if (!claims) return res.status(401).json({ ok: false, error: 'auth' });
+        const ex = await exchangeCode(b.code, b.code_verifier, b.redirect_uri);
+        if (!ex.idToken) return res.status(401).json({ ok: false, error: 'tg', tg_error: ex.tgError || 'unknown' });
+        const claims = await verifyIdToken(ex.idToken);
+        if (!claims) return res.status(401).json({ ok: false, error: 'tg', tg_error: 'bad_token' });
         const tgId = Number(claims.id);
         const name = cut(claims.name || claims.given_name, 80);
         const username = cut(claims.preferred_username, 40);
