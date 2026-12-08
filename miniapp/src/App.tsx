@@ -19,11 +19,10 @@ import AdminPromos from './screens/admin/AdminPromos'
 import AdminFeedback from './screens/admin/AdminFeedback'
 import AdminCoins from './screens/admin/AdminCoins'
 import { AdminShell, AdminGate } from './screens/admin/common'
-import { TabBar, ProductSheet, FloatingCart, ScrollTop, GiftProgress, useIsWide, useCartPanelOpen, setCartPanelOpen, useOrdersPanelOpen, setOrdersPanelOpen, useProfilePanelOpen, setProfilePanelOpen, IcX, IcChevL } from './components/ui'
+import { TabBar, ProductSheet, FloatingCart, ScrollTop, GiftProgress, useIsWide, useCartPanelOpen, setCartPanelOpen, useOrdersPanelOpen, setOrdersPanelOpen, useProfilePanelOpen, setProfilePanelOpen, IcChevL } from './components/ui'
 import Onboarding from './screens/Onboarding'
 import { useStore } from './lib/store'
 import { lockPageScroll } from './lib/scrolllock'
-import { hasNativeBack } from './lib/tg'
 import { initBackButton, useBackLayer } from './lib/backstack'
 import { LoadingScreen, OfflineBanner } from './components/status'
 
@@ -58,14 +57,10 @@ function CartDrawer() {
         className={`pointer-events-auto absolute right-0 top-0 bottom-0 w-[460px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] shrink-0">
           <div className="flex items-center gap-1 min-w-0">
-            {stage === 'checkout' && !hasNativeBack() && (
-              <button onClick={() => setStage('cart')} aria-label="back-cart"
-                className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors"><IcChevL s={16} /></button>
-            )}
+            <button onClick={() => { if (stage === 'checkout') setStage('cart'); else setCartPanelOpen(false) }} aria-label="back-cart"
+              className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors shrink-0"><IcChevL s={16} /></button>
             <div className="text-[16px] font-extrabold">{stage === 'checkout' ? t.checkout : t.tabCart}</div>
           </div>
-          <button onClick={() => setCartPanelOpen(false)} aria-label="close-cart"
-            className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors"><IcX s={15} /></button>
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto">{open && (stage === 'checkout'
           ? <Checkout variant="panel" onDone={() => { setCartPanelOpen(false); setOrdersPanelOpen(true) }} />
@@ -76,7 +71,7 @@ function CartDrawer() {
 }
 
 /* Desktop buyurtmalar yon paneli (lg+): headerdagi "Buyurtmalar" tugmasi ochadi.
-   Yopish: X (orqaga), overlay, Escape yoki Telegramning native BackButton tugmasi. */
+   Yopish: chapdagi orqaga strelkasi, overlay, Escape yoki Telegramning native BackButton tugmasi. */
 function OrdersDrawer() {
   const open = useOrdersPanelOpen()
   const isWide = useIsWide()
@@ -100,9 +95,11 @@ function OrdersDrawer() {
       <aside role="dialog" aria-label={t.tabOrders}
         className={`pointer-events-auto absolute right-0 top-0 bottom-0 w-[560px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] shrink-0">
-          <div className="text-[16px] font-extrabold">{t.tabOrders}</div>
-          <button onClick={() => setOrdersPanelOpen(false)} aria-label="close-orders"
-            className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors"><IcX s={15} /></button>
+          <div className="flex items-center gap-1 min-w-0">
+            <button onClick={() => setOrdersPanelOpen(false)} aria-label="back-orders"
+              className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors shrink-0"><IcChevL s={16} /></button>
+            <div className="text-[16px] font-extrabold">{t.tabOrders}</div>
+          </div>
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto">{open && <Orders variant="panel" />}</div>
       </aside>
@@ -111,7 +108,7 @@ function OrdersDrawer() {
 }
 
 /* Desktop profil yon paneli (lg+): headerdagi "Profil" tugmasi ochadi.
-   Yopish: X, overlay, Escape yoki Telegramning native BackButton tugmasi. */
+   Yopish: chapdagi orqaga strelkasi, overlay, Escape yoki Telegramning native BackButton tugmasi. */
 function ProfileDrawer() {
   const open = useProfilePanelOpen()
   const isWide = useIsWide()
@@ -141,14 +138,10 @@ function ProfileDrawer() {
         className={`pointer-events-auto absolute right-0 top-0 bottom-0 w-[480px] max-w-[94vw] bg-[var(--bg)] border-l border-[var(--line)] ${open ? 'shadow-[-24px_0_60px_-30px_rgba(0,0,0,.6)]' : ''} flex flex-col motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] shrink-0">
           <div className="flex items-center gap-1 min-w-0">
-            {stage === 'history' && !hasNativeBack() && (
-              <button onClick={() => setStage('profile')} aria-label="back-profile"
-                className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors"><IcChevL s={16} /></button>
-            )}
+            <button onClick={() => { if (stage === 'history') setStage('profile'); else setProfilePanelOpen(false) }} aria-label="back-profile"
+              className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors shrink-0"><IcChevL s={16} /></button>
             <div className="text-[16px] font-extrabold">{stage === 'history' ? t.historyTitle : t.tabProfile}</div>
           </div>
-          <button onClick={() => setProfilePanelOpen(false)} aria-label="close-profile"
-            className="press w-9 h-9 rounded-xl grid place-items-center text-[var(--mut2)] hover:bg-[var(--soft)] active:scale-95 transition-colors"><IcX s={15} /></button>
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto">{open && (stage === 'history'
           ? <History variant="panel" onBack={() => setStage('profile')} />
