@@ -30,24 +30,24 @@ const TM_TIMEOUT = 8000;
 // So'rov node:https orqali: Millennium TLS zanjiri buzilgan bo'lsa ham
 // MILLENNIUM_ALLOW_BAD_TLS=1 bilan FAQAT shu so'rovlar uchun tekshiruv o'chadi
 // (boshqa hostlarga ta'sir qilmaydi).
-// Paramlar application/x-www-form-urlencoded; Signature = MD5(paramlar qatori + maxfiy kalit).
-async function tmCall(method, params = {}, httpMethod = 'POST') {
+// Paramlar JSON body sifatida yuboriladi (test 2026-12-08: forma urlencode code 10 qaytaradi,
+// JSON esa code 0). Signature = MD5(JSON string + maxfiy kalit).
+async function tmCall(method, params = {}) {
   const base = (process.env.MILLENNIUM_API_URL || '').replace(/\/+$/, '');
   const key = process.env.MILLENNIUM_TOKEN || '';
   if (!base || !key) return { ok: false, unconfigured: true };
-  const paramString = new URLSearchParams(params).toString();
+  const bodyString = JSON.stringify(params);
   const headers = {
-    Signature: crypto.createHash('md5').update(`${paramString}${key}`).digest('hex'),
-    'Content-Type': 'application/x-www-form-urlencoded',
+    Signature: crypto.createHash('md5').update(`${bodyString}${key}`).digest('hex'),
+    'Content-Type': 'application/json',
   };
   const uid = (process.env.MILLENNIUM_USER_ID || '').trim();
   if (uid) headers['X-User-Id'] = uid;
   const url = new URL(`${base}/common_api/1.0/${method}`);
-  if (httpMethod === 'GET') url.search = paramString;
   try {
     const raw = await new Promise((resolve, reject) => {
       const req = https.request(url, {
-        method: httpMethod,
+        method: 'POST',
         headers,
         rejectUnauthorized: process.env.MILLENNIUM_ALLOW_BAD_TLS !== '1',
         timeout: TM_TIMEOUT,
@@ -58,7 +58,7 @@ async function tmCall(method, params = {}, httpMethod = 'POST') {
       });
       req.on('timeout', () => req.destroy(new Error('timeout')));
       req.on('error', reject);
-      req.end(httpMethod === 'GET' ? undefined : paramString);
+      req.end(bodyString);
     });
     const j = JSON.parse(raw || '{}');
     return { ok: Number(j.code ?? -1) === 0, body: j };
