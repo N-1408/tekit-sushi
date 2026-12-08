@@ -227,7 +227,7 @@ export default function App() {
 
   return (
     <>
-      <div className={wide ? 'lg:max-w-[1240px] lg:mx-auto' : undefined}>
+      <div className={wide ? 'lg:max-w-[1240px] lg:mx-auto' : undefined} style={{ paddingTop: 'var(--tg-csa-top, env(safe-area-inset-top))' }}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/cat/:cat" element={<Cat />} />
