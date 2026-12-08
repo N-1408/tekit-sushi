@@ -127,7 +127,7 @@ export function initTelegram() {
       // Sarlavhali sahifalarning sarlavha qatori Telegramning native
       // tugmalari (Close/...) bilan BIR QATORDA turadi: status bar
       // ostidan boshlanadi. Bosh menyu buni ishlatmaydi (--sat qoladi).
-      st.setProperty('--hdr-title-top', 'env(safe-area-inset-top)')
+      st.setProperty('--hdr-title-top', 'max(env(safe-area-inset-top), 44px)')
     } else if (andr) {
       // ANDROID: sarlavha tepaga ko'tarildi — 72px zaxira bekor. Endi hisobot
       // qilingan inset ishlatiladi (Telegram tugmalari fullscreen'da kontent

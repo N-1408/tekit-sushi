@@ -74,6 +74,9 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
     /* Sarlavhali sahifa: sarlavha Telegram native tugmalari orasida
        (markazda). Sarlavhasiz (bosh menyu): kontent tugmalar OSTIDA. */
     paddingTop: title ? 'var(--hdr-title-top, 0px)' : 'calc(2px + var(--sat))',
+    /* Text ko'k blokning ANIQ o'rtasida: pastgi ko'k masofa tepadagi
+       bilan bir xil (paddingBottom = paddingTop). */
+    paddingBottom: title ? 'var(--hdr-title-top, 0px)' : undefined,
     borderRadius: '0 0 28px 28px',
   }}>{inner}</header>
 }
