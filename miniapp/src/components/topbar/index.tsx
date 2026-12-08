@@ -44,7 +44,7 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
     return () => setPageBack(null)
   }, [title, loc.pathname])
   const inner = (
-    <div className="text-[var(--ink)] border-b border-[var(--line)]">
+    <div className={`text-[var(--ink)] ${flat ? 'border-b border-[var(--line)]' : ''}`}>
       <div className={`max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 ${title ? 'min-h-[40px]' : 'pt-1 pb-2'}`}>
         {title ? (
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 w-full">
@@ -73,10 +73,10 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
   return <header className="sticky top-0 z-30 tk-topbar-blue" style={{
     /* Sarlavhali sahifa: sarlavha Telegram native tugmalari orasida
        (markazda). Sarlavhasiz (bosh menyu): kontent tugmalar OSTIDA. */
-    paddingTop: title ? 'var(--hdr-title-top, 0px)' : 'calc(2px + var(--sat))',
+    paddingTop: title ? 'calc(var(--hdr-title-top, 0px) + 4px)' : 'calc(2px + var(--sat))',
     /* Text ko'k blokning ANIQ o'rtasida: pastgi ko'k masofa tepadagi
        bilan bir xil (paddingBottom = paddingTop). */
-    paddingBottom: title ? 'var(--hdr-title-top, 0px)' : undefined,
-    borderRadius: '0 0 28px 28px',
+    paddingBottom: title ? 'calc(var(--hdr-title-top, 0px) + 4px)' : undefined,
+    borderRadius: '0 0 40px 40px',
   }}>{inner}</header>
 }
