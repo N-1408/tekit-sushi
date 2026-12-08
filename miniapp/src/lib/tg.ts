@@ -125,8 +125,9 @@ export function initTelegram() {
       // 0 bo'lsa hech qanday zaxira qo'shilmaydi: sarlavha ekran tepasida turadi.
       st.setProperty('--tg-extra', '0px')
       const eff = Math.max(top, Number(sa.top) || 0)
-      if (eff > 0) st.setProperty('--tg-csa-top', `${eff}px`)
-      else st.removeProperty('--tg-csa-top')
+      // Hisobot kelsa o'sha qiymat; kelmasa kamida 56px zaxira — Telegram
+      // Android yuqori paneli kontent ustiga chizilib qolmasin.
+      st.setProperty('--tg-csa-top', `${Math.max(eff, 56)}px`)
     } else {
       // Desktop Telegram / oddiy brauzer: insetlar ishonchsiz, tozalansin
       // (CSS tomondan env(safe-area-inset-top) o'zi ishlaydi).

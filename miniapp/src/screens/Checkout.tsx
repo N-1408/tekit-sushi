@@ -247,7 +247,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
     <div className={panel ? 'pb-6' : 'pb-28'}>
       {/* Buyurtma yuborilayotganda umumiy yuklanish ekrani (ikki marta bosishdan ham saqlaydi) */}
       {busy && <LoadingScreen />}
-      {!panel && <TopBar title={t.checkout} dense />}
+      {!panel && <TopBar title={t.checkout} />}
       {done ? (
         <div className="px-4 pt-16 text-center lg:max-w-[560px] lg:mx-auto">
           <div className="tekit-pattern w-24 h-24 rounded-[26px] mx-auto grid place-items-center text-white shadow-lg"><IcCheck s={34} /></div>

@@ -394,7 +394,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <AdminGate tabs>
       <AdminSidebar />
-      <div className="tk-admin lg:pl-[248px]">{children}</div>
+      <div className="tk-admin lg:pl-[248px]" style={{ paddingTop: 'var(--sat, 0px)' }}>{children}</div>
     </AdminGate>
   )
 }
