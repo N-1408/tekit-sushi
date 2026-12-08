@@ -3,10 +3,13 @@ import { useStore, type MyOrder } from '../lib/store'
 import { fmt } from '../lib/money'
 import { TopBar, Empty } from '../components/ui'
 import { statusLabel, CHIP_STYLE } from './Orders'
+import { haptic } from '../lib/tg'
+import RateModal, { RateBadge } from '../components/RateOrder'
 
 export default function History({ variant = 'page', onBack }: { variant?: 'page' | 'panel'; onBack?: () => void }) {
   const panel = variant === 'panel'
   const { t, myOrders, refreshOrders, ordersLoaded } = useStore()
+  const [rateFor, setRateFor] = React.useState<MyOrder | null>(null)
   React.useEffect(() => { refreshOrders() }, [])
   const arc = myOrders.filter((o: MyOrder) => ['done', 'cancelled'].includes(o.status))
 
@@ -41,11 +44,15 @@ export default function History({ variant = 'page', onBack }: { variant?: 'page'
                 <span className="text-[13.5px] font-extrabold whitespace-nowrap">{fmt(o.sum - (o.coinsUsed || 0))}</span>
                 {o.coinsUsed ? <div className="text-[10.5px] font-bold text-[var(--mut2)]">−{fmt(o.coinsUsed)} coin</div> : null}
                 {o.coinsEarned && o.status === 'done' ? <div className="text-[10.5px] font-bold text-emerald-600">+{fmt(o.coinsEarned)} {t.ordCoinsEarned}</div> : null}
+                {o.status === 'done' && (o.rated
+                  ? <div className="mt-1"><RateBadge rating={o.myRating || 5} /></div>
+                  : <button onClick={() => { haptic(); setRateFor(o) }} className="press mt-1.5 h-7 px-3 rounded-full bg-[var(--btn)] text-white text-[10.5px] font-extrabold active:scale-[.97] transition-transform">{t.rateBtn}</button>)}
               </div>
             </div>
           ))}
         </div>
       )}
+      <RateModal order={rateFor} onClose={() => setRateFor(null)} />
     </div>
   )
 }

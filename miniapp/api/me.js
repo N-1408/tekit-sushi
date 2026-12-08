@@ -82,6 +82,35 @@ async function handleReviewSubmit(req, res) {
   }
 }
 
+/* Ilova ichidan buyurtmani baholash: botdagi baholash bilan bir xil feedback
+   jadvaliga yoziladi (order_id UNIQUE — har buyurtmaga bir marta). Faqat o'z
+   buyurtmasini baholash mumkin; izoh ixtiyoriy. */
+async function handleFeedbackSubmit(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'method' });
+  const u = tgUserFrom(req);
+  if (!u) return res.status(401).json({ ok: false, error: 'auth' });
+  const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  const oid = Math.round(Number(b.order_id));
+  const rating = Math.round(Number(b.rating));
+  const text = String(b.text || '').trim().slice(0, 800) || null;
+  if (!Number.isFinite(oid) || oid <= 0) return res.status(400).json({ ok: false, error: 'bad_order' });
+  if (!(rating >= 1 && rating <= 5)) return res.status(400).json({ ok: false, error: 'bad_rating' });
+  if (!(await rateLimit(req, `fb-sub:${u.id}`, 10, 3600e3))) return res.status(429).json({ ok: false, error: 'too_many' });
+  const p = getPool(); if (!p) return res.status(503).json({ ok: false, error: 'db_unavailable' });
+  try { await ensureCoinsSchema(); } catch (se) { console.error('fb schema', se?.message); }
+  try {
+    const own = await p.query('SELECT 1 FROM orders WHERE id = $1 AND tg_user_id = $2', [oid, String(u.id)]);
+    if (!own.rows.length) return res.status(403).json({ ok: false, error: 'not_owner' });
+    const ins = await p.query(
+      'INSERT INTO feedback (order_id, tg_user_id, rating, comment) VALUES ($1, $2, $3, $4) ON CONFLICT (order_id) DO NOTHING RETURNING id',
+      [oid, u.id, rating, text]);
+    return res.status(200).json({ ok: true, already: ins.rows.length === 0 });
+  } catch (e) {
+    console.error('feedback-submit', e?.message);
+    return res.status(500).json({ ok: false, error: 'server' });
+  }
+}
+
 /* Mijoz autentifikatsiyasi (web: telefon + OTP, cookie session) */
 async function handleCustomer(req, res, type) {
   if (type === 'customer') {
@@ -266,6 +295,7 @@ export default async (req, res) => {
   if (t === 'review-code') return handleReviewCode(req, res);
   if (t === 'review-submit') return handleReviewSubmit(req, res);
   if (t === 'review-click') return handleReviewClick(req, res);
+  if (t === 'feedback-submit') return handleFeedbackSubmit(req, res);
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false });
   const u = tgUserFrom(req);
   if (!u) return res.status(401).json({ ok: false });

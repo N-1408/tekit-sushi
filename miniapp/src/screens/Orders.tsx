@@ -2,7 +2,8 @@ import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore, type MyOrder } from '../lib/store'
 import { fmt } from '../lib/money'
-import { TopBar, Empty, BigButton, IcNavOrders, IcTruck, setOrdersPanelOpen } from '../components/ui'
+import { TopBar, Empty, BigButton, IcNavOrders, IcTruck, IcStar, setOrdersPanelOpen } from '../components/ui'
+import RateModal, { RateBadge } from '../components/RateOrder'
 import { haptic } from '../lib/tg'
 import { branchLabel, pickupWhenText } from '../components/Fulfillment'
 
@@ -87,6 +88,7 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
   const act = myOrders.filter(o => ACTIVE.includes(o.status))
   const arc = myOrders.filter(o => ARCHIVE.includes(o.status))
   const [view, setView] = React.useState<'active' | 'archive'>('active')
+  const [rateFor, setRateFor] = React.useState<MyOrder | null>(null)
 
   const ActiveCard = ({ o }: { o: MyOrder }) => {
     const shown = o.items.slice(0, 3)
@@ -167,8 +169,19 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
         </span>
         <span className="text-[16px] font-extrabold">{fmt(o.sum - (o.coinsUsed || 0))} UZS</span>
       </div>
-      {o.coinsEarned && o.status === 'done' && (
-        <div className="mt-1 text-right text-[11.5px] font-bold text-emerald-600">+{fmt(o.coinsEarned)} {t.ordCoinsEarned}</div>
+      {o.status === 'done' && (
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          <span className="text-[11.5px] font-bold text-emerald-600">{o.coinsEarned ? `+${fmt(o.coinsEarned)} ${t.ordCoinsEarned}` : ''}</span>
+          {o.rated
+            ? <RateBadge rating={o.myRating || 5} />
+            : (
+              <button onClick={() => { haptic(); setRateFor(o) }}
+                className="press h-8 shrink-0 px-4 rounded-full bg-[var(--btn)] text-white text-[12px] font-extrabold flex items-center gap-1.5 active:scale-[.97] transition-transform">
+                <IcStar s={12} />
+                {t.rateBtn}
+              </button>
+            )}
+        </div>
       )}
     </div>
   )
@@ -219,6 +232,7 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
           {arc.map(o => <ArchiveCard key={o.oid} o={o} />)}
         </div>
       )}
+      <RateModal order={rateFor} onClose={() => setRateFor(null)} />
     </div>
   )
 }

@@ -51,7 +51,7 @@ function ExtraSection({ title, items, lang, t }: { title: string; items: Product
 
 export default function Cart({ variant = 'page', onCheckout }: { variant?: 'page' | 'panel'; onCheckout?: () => void }) {
   const panel = variant === 'panel'
-  const { t, lang, cart, setQty, clearCart, openP, myOrders, products, cats, add, mode, pickup, ff, deliveryCfg, user } = useStore()
+  const { t, lang, cart, setQty, clearCart, openP, myOrders, products, cats, add, mode, pickup, ff, deliveryCfg, user, coins } = useStore()
   const nav = useNavigate()
   /* Savat sahifasiga kirganda doim tepadan boshlash. Yon panel (desktop)
      ochilganda esa sahifa o'z joyida qolishi kerak: panel mount bo'lganda
@@ -222,6 +222,11 @@ export default function Cart({ variant = 'page', onCheckout }: { variant?: 'page
                 </div>
               </div>
             ))}
+            {lines.length > 0 && coins?.can_spend && (
+              <div className="mt-4 bg-navy-soft border border-navy/20 rounded-[14px] px-3.5 py-2.5 text-[12.5px] font-semibold text-[var(--acc)] leading-snug">
+                {t.coinsCartHint.replace('{n}', fmt(coins.balance))}
+              </div>
+            )}
             {hasExtras && (
               <div className="mt-6 space-y-5">
                 {extras.map(s => <ExtraSection key={s.id} title={s.title} items={s.items} lang={lang} t={t} />)}

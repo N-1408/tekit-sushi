@@ -98,6 +98,7 @@ export type MyOrder = {
   fee?: number | null; discount?: number | null  // yetkazib berish narxi / chegirma
   payStatus?: string | null
   coinsUsed?: number | null; coinsEarned?: number | null  // coinlar (1 coin = 1 so'm)
+  rated?: boolean; myRating?: number | null  // fikr-mulohaza: har buyurtmaga bir marta (1-5)
 }
 
 /* Coinlar: balans /api/me dan keladi (Telegram sessiyasida).
@@ -151,6 +152,7 @@ export type Store = {
   cust: Cust | null
   setCust: (c: Cust | null) => void
   refreshOrders: () => void
+  markRated: (oid: number, rating: number) => void
   ob: boolean
   openOb: () => void
   closeOb: () => void
@@ -333,6 +335,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         payStatus: o.payment_status || null,
         coinsUsed: o.coins_used != null ? Number(o.coins_used) : null,
         coinsEarned: o.coins_earned != null ? Number(o.coins_earned) : null,
+        rated: !!o.rated, myRating: o.feedback_rating != null ? Number(o.feedback_rating) : null,
       }))
       setMyOrders(prev => {
         const ids = new Set(mapped.map(x => x.oid))
@@ -471,6 +474,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }).catch(() => { setMenuLoading(false) }).finally(() => setMenuRetrying(false))
   }
 
+  /* Baholash yuborilgach: ro'yxatdagi buyurtmani darhol baholangan deb belgilaymiz */
+  const markRated = (oid: number, rating: number) => setMyOrders(prev => prev.map(o => o.oid === oid ? { ...o, rated: true, myRating: rating } : o))
+
   const value = useMemo<Store>(() => {
     const lineOf = (prod: Product, v: number | { q: number; mods: ModPick[] }): CartLine | null => {
       const q = typeof v === 'number' ? v : v.q
@@ -492,8 +498,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const count = Object.values(cartMap).reduce<number>((s, v) => s + (typeof v === 'number' ? v : v.q), 0)
     const sum = lines.reduce((s, l) => s + l.q * (l.price + (l.modsPrice || 0)), 0)
     const ordersActiveCount = myOrders.filter(o => ['new', 'confirmed', 'cooking', 'delivering'].includes(o.status)).length
-    return { lang, setLang, t: T[lang] as Trans, products, cats, cart: lines, cartCount: count, cartSum: sum, add, setQty, clearCart, favs, toggleFav, toast, showToast, myOrders, ordersActiveCount, saveMyOrder, refreshOrders, sheetP, openP, closeP, role, roleReady, user, saveUser, ob, openOb, closeOb, mode, setMode, pickup, setPickup, deliveryCfg, ff, menuLoading, ordersLoaded, userChecked, netLost, menuRetrying, retryMenu, cust, setCust, coins, setCoins, refreshCoins }
-  }, [lang, cartMap, favs, toast, myOrders, sheetP, role, roleReady, products, cats, user, ob, setLang, add, setQty, clearCart, toggleFav, showToast, saveMyOrder, refreshOrders, openP, closeP, saveUser, openOb, closeOb, mode, setMode, pickup, setPickup, deliveryCfg, ff, menuLoading, ordersLoaded, userChecked, netLost, menuRetrying, retryMenu, cust, coins, refreshCoins])
+  return { lang, setLang, t: T[lang] as Trans, products, cats, cart: lines, cartCount: count, cartSum: sum, add, setQty, clearCart, favs, toggleFav, toast, showToast, myOrders, ordersActiveCount, saveMyOrder, refreshOrders, sheetP, openP, closeP, role, roleReady, user, saveUser, ob, openOb, closeOb, mode, setMode, pickup, setPickup, deliveryCfg, ff, menuLoading, ordersLoaded, userChecked, netLost, menuRetrying, retryMenu, cust, setCust, coins, setCoins, refreshCoins, markRated }
+  }, [lang, cartMap, favs, toast, myOrders, sheetP, role, roleReady, products, cats, user, ob, setLang, add, setQty, clearCart, toggleFav, showToast, saveMyOrder, refreshOrders, openP, closeP, saveUser, openOb, closeOb, mode, setMode, pickup, setPickup, deliveryCfg, ff, menuLoading, ordersLoaded, userChecked, netLost, menuRetrying, retryMenu, cust, coins, refreshCoins, markRated])
 
   const navValue = useMemo<NavState>(() => ({ navOpen, setNavOpen }), [navOpen, setNavOpen])
   return (
