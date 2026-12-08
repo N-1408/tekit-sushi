@@ -8,7 +8,7 @@ import { fmt, fmtWeight } from '../lib/money'
 import { pDesc } from '../lib/store'
 import { haptic, tgUser, currentTheme, subscribeTheme, changeTheme, type ThemeMode, hasNativeBack, isTelegramDesktop } from '../lib/tg'
 import { beginAddToCartAnim, flyProductToCart } from '../lib/addAnim'
-import { peekHeight, note } from '../lib/navtrack'
+import { peekMetrics, measureHdr, animateHdr, note } from '../lib/navtrack'
 import { AnimatedThemeToggler } from './magicui/animated-theme-toggler'
 import MapPicker from './MapPicker'
 import { DeliveryModal, PickupModal } from './Fulfillment'
@@ -413,16 +413,13 @@ export function Header() {
   /* Header balandligi sahifa o'tishida silliq o'zgaradi: oldingi sahifa
      headeri balandligini qoldiradi, shu balandlikdan hozirgisiga 300ms da
      o'tamiz (navtrack). Birinchi yuklanishda animatsiya yo'q. */
-  const fromHRef = useRef(peekHeight())
+  const fromRef = useRef(peekMetrics())
   useEffect(() => {
     const el = hdrRef.current
-    if (!el) return
-    const to = el.offsetHeight
-    const from = fromHRef.current
-    if (from && Math.abs(to - from) > 4 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      el.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 300, easing: 'cubic-bezier(.32,.72,0,1)' })
-    }
-    note('/', to)
+    const m = measureHdr(el)
+    if (!m) return
+    if (fromRef.current) animateHdr(el as HTMLElement, fromRef.current)
+    note('/', m)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -435,7 +432,7 @@ export function Header() {
            Savat/Buyurtmalar/Profil (ismisiz). */
         <header ref={hdrRef} className="relative z-[31] text-white">
           <div className="max-w-[1240px] mx-auto">
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 lg:px-6 py-2.5">
+            <div data-hdr-row className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 lg:px-6 py-2.5">
               {/* chapda: til, tema, buyurtma turi */}
               <div className="justify-self-start flex items-center gap-2 min-w-0">
                 <HeaderLang />
@@ -450,15 +447,15 @@ export function Header() {
               </button>
               {/* o'ngda: Savat, Buyurtmalar, Profil */}
               <div className="justify-self-end flex items-center gap-1.5 shrink-0">
-                <button onClick={() => { haptic(); nav('/cart') }}
+                <button onClick={() => { haptic(); setProfilePanelOpen(false); setOrdersPanelOpen(false); setCartPanelOpen(true) }}
                   className="press focus-ring flex items-center gap-2 h-11 px-4 rounded-full bg-[var(--hdr-chip)] text-[14.5px] font-medium uppercase tracking-wide text-white hover:bg-[var(--hdr-chip-hover)] active:scale-[.97] transition-all">
                   <IcBag s={16} />{t.tabCart}
                 </button>
-                <button onClick={() => { haptic(); nav('/orders') }}
+                <button onClick={() => { haptic(); setCartPanelOpen(false); setProfilePanelOpen(false); setOrdersPanelOpen(true) }}
                   className="press focus-ring flex items-center gap-2 h-11 px-4 rounded-full bg-[var(--hdr-chip)] text-[14.5px] font-medium uppercase tracking-wide text-white hover:bg-[var(--hdr-chip-hover)] active:scale-[.97] transition-all">
                   <IcNavOrders s={16} />{t.tabOrders}
                 </button>
-                <button onClick={() => { haptic(); nav('/profile') }}
+                <button onClick={() => { haptic(); setCartPanelOpen(false); setOrdersPanelOpen(false); setProfilePanelOpen(true) }}
                   className="press focus-ring flex items-center gap-2 h-11 px-4 rounded-full bg-[var(--hdr-chip)] text-[14.5px] font-medium uppercase tracking-wide text-white hover:bg-[var(--hdr-chip-hover)] active:scale-[.97] transition-all">
                   <IcUser s={16} />{t.tabProfile}
                 </button>
@@ -473,7 +470,7 @@ export function Header() {
            logo ko'chirildi.) Chapda til, markazda logo, o'ngda tema. */
         <header ref={hdrRef} className="relative z-[31] text-white">
           <div className="max-w-[1240px] mx-auto">
-            <div className="grid grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pt-2.5 pb-2.5">
+            <div data-hdr-row className="grid grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pt-2.5 pb-2.5">
               <button onClick={() => { haptic(); setLangOpen(true) }} aria-label={t.language} aria-haspopup="dialog"
                 className="press focus-ring w-11 h-11 grid place-items-center rounded-full bg-[var(--hdr-chip)] active:scale-95 transition-transform justify-self-start">
                 <FlagOf l={lang} s={22} />
@@ -1911,53 +1908,8 @@ function useCartBeat() {
 }
 
 /* ---------- suzuvchi savat tugmasi: App.dagi floating-row ichida ---------- */
-/* ---------- Desktop savat paneli holati (lg+): FloatingCart ochadi,
-   sahifa yo'nalishi o'zgarganda, overlay/Escape/BackButton bosilganda yopiladi. ---------- */
-let cartPanelOpen = false
-const cartPanelSubs = new Set<() => void>()
-export function setCartPanelOpen(v: boolean) {
-  if (v === cartPanelOpen) return
-  cartPanelOpen = v
-  cartPanelSubs.forEach(f => f())
-}
-export function useCartPanelOpen() {
-  return React.useSyncExternalStore(
-    (cb) => { cartPanelSubs.add(cb); return () => { cartPanelSubs.delete(cb) } },
-    () => cartPanelOpen,
-  )
-}
-
-/* ---------- Desktop buyurtmalar paneli holati (lg+): headerdagi
-   "Buyurtmalar" tugmasi ochadi; overlay/Escape/BackButton bosilganda yopiladi. ---------- */
-let ordersPanelOpen = false
-const ordersPanelSubs = new Set<() => void>()
-export function setOrdersPanelOpen(v: boolean) {
-  if (v === ordersPanelOpen) return
-  ordersPanelOpen = v
-  ordersPanelSubs.forEach(f => f())
-}
-export function useOrdersPanelOpen() {
-  return React.useSyncExternalStore(
-    (cb) => { ordersPanelSubs.add(cb); return () => { ordersPanelSubs.delete(cb) } },
-    () => ordersPanelOpen,
-  )
-}
-
-/* ---------- Desktop profil paneli holati (lg+): headerdagi "Profil" tugmasi ochadi;
-   overlay/Escape/BackButton bosilganda yopiladi. ---------- */
-let profilePanelOpen = false
-const profilePanelSubs = new Set<() => void>()
-export function setProfilePanelOpen(v: boolean) {
-  if (v === profilePanelOpen) return
-  profilePanelOpen = v
-  profilePanelSubs.forEach(f => f())
-}
-export function useProfilePanelOpen() {
-  return React.useSyncExternalStore(
-    (cb) => { profilePanelSubs.add(cb); return () => { profilePanelSubs.delete(cb) } },
-    () => profilePanelOpen,
-  )
-}
+import { setCartPanelOpen, useCartPanelOpen, setOrdersPanelOpen, useOrdersPanelOpen, setProfilePanelOpen, useProfilePanelOpen } from '../lib/panels'
+export { setCartPanelOpen, useCartPanelOpen, setOrdersPanelOpen, useOrdersPanelOpen, setProfilePanelOpen, useProfilePanelOpen } from '../lib/panels'
 
 export function FloatingCart() {
   const { cartCount, t } = useStore()

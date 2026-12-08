@@ -124,8 +124,8 @@ export default function Profile({ variant = 'page' }: { variant?: 'page' | 'pane
                 <div className="text-[11.5px] font-bold text-[var(--mut2)] uppercase tracking-wide">{t.coinsTitle}</div>
                 <div className="text-[20px] font-extrabold leading-tight">{fmt(coins.balance)} <span className="text-[13px] font-bold text-[var(--mut2)]">coin</span></div>
               </div>
-              <div className="w-9 h-9 rounded-full bg-navy text-white grid place-items-center" aria-hidden>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.75" opacity=".7"/><polygon fill="currentColor" stroke="none" points="12,8.8 12.82,10.87 15.04,11.01 13.33,12.43 13.88,14.59 12,13.4 10.12,14.59 10.67,12.43 8.96,11.01 11.18,10.87"/></svg>
+<div className="w-12 h-12 rounded-full grid place-items-center shrink-0" style={{ background: '#F2A93B', boxShadow: 'inset 0 0 0 2.5px rgba(255,255,255,.55)' }} aria-hidden>
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden><polygon fill="#fff" points="12,6.6 13.1,9.66 16.34,9.84 13.8,11.91 14.63,15.06 12,13.29 9.37,15.06 10.2,11.91 7.66,9.84 10.9,9.66"/></svg>
               </div>
             </div>
             {/* 20 000 coin chegarasiga progress: faqat balans yetmasa mazmunli */}
@@ -185,11 +185,8 @@ export default function Profile({ variant = 'page' }: { variant?: 'page' | 'pane
           </button>
         )}
 
-        <div className="mt-4 flex justify-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-navy-line bg-[var(--panel)] px-3.5 py-1.5 text-[11.5px] font-bold tracking-wide text-[var(--mut2)]">
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2c2.9 0 5.4 1 7.2 2.9C21 6.8 22 9.2 22 12s-1 5.2-2.8 7.1C17.4 21 14.9 22 12 22s-5.4-1-7.2-2.9C3 17.2 2 14.8 2 12s1-5.2 2.8-7.1C6.6 3 9.1 2 12 2Zm0 4.6c-1.5 0-2.8.5-3.8 1.5s-1.5 2.3-1.5 3.9.5 2.9 1.5 3.9 2.3 1.5 3.8 1.5 2.8-.5 3.8-1.5 1.5-2.3 1.5-3.9-.5-2.9-1.5-3.9S13.5 6.6 12 6.6Z"/></svg>
-            Tekit Sushi · V 1.2.5
-          </span>
+<div className="mt-5 text-center text-[11.5px] font-semibold text-[var(--mut2)]">
+          Tekit Sushi · V 1.2.5
         </div>
       </div>
 

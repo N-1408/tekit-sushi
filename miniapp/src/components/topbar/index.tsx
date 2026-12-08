@@ -1,9 +1,10 @@
 import React from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { tgUser, hasNativeBack, haptic, isTelegramDesktop } from "../../lib/tg"
 import { setPageBack } from "../../lib/backstack"
-import { peekHeight, note } from '../../lib/navtrack'
+import { setCartPanelOpen, setOrdersPanelOpen, setProfilePanelOpen } from '../../lib/panels'
+import { peekMetrics, measureHdr, animateHdr, note } from '../../lib/navtrack'
 import { BrandLogo } from './brand-logo'
 
 /* ---------- yuqori panel: BARCHA ekranlarning umumiy sarlavhasi.
@@ -68,7 +69,6 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
      o'z "orqaga" tugmamiz ko'rinadi; Telegramda uni QO'SHMAYMIZ —
      Telegramning native BackButton o'zi ishlaydi (useNativeBack). */
   const { t, user } = useStore()
-  const nav = useNavigate()
   const loc = useLocation()
   const wide = useWide()
   /* Brauzerda ochiq bo'lsa (Telegram mini app EMAS) ichki sahifalarda
@@ -87,21 +87,18 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
      headeri balandligini qoldiradi, shu balandlikdan hozirgisiga 300ms da
      o'tamiz (ega qarori 2026-12-08). Birinchi yuklanishda animatsiya yo'q. */
   const hdrRef = React.useRef<HTMLElement | null>(null)
-  const fromHRef = React.useRef(peekHeight())
+  const fromRef = React.useRef(peekMetrics())
   React.useLayoutEffect(() => {
     const el = hdrRef.current
-    if (!el) return
-    const to = el.offsetHeight
-    const from = fromHRef.current
-    if (from && Math.abs(to - from) > 4 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      el.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 300, easing: 'cubic-bezier(.32,.72,0,1)' })
-    }
-    note(loc.pathname, to)
+    const m = measureHdr(el)
+    if (!m) return
+    if (fromRef.current) animateHdr(el as HTMLElement, fromRef.current)
+    note(loc.pathname, m)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const inner = (
     <div className={`text-[var(--ink)] ${flat ? 'border-b border-[var(--line)]' : ''}`}>
-      <div className={`max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 ${title ? 'min-h-[40px]' : 'pt-1 pb-2'}`}>
+      <div data-hdr-row className={`max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 ${title ? 'min-h-[40px]' : 'pt-1 pb-2'}`}>
         {title ? (
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 w-full">
             {browserBack ? (
@@ -132,9 +129,9 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
   if (wide && title) {
     return (
       <header ref={hdrRef} className="sticky top-0 z-30 tk-topbar-blue"
-        style={{ paddingTop: 'calc(10px + var(--sat))', paddingBottom: 10, borderRadius: '0 0 50px 50px', overflow: 'hidden' }}>
+        style={{ paddingTop: 'calc(10px + var(--sat))', paddingBottom: 10, borderRadius: '0 0 36px 36px' }}>
         <div className="max-w-[1240px] mx-auto">
-          <div className="flex items-center gap-3 px-6 py-2">
+          <div data-hdr-row className="flex items-center gap-3 px-6 py-2">
             {browserBack ? (
               <button onClick={() => history.back()} aria-label="back"
                 className="press w-10 h-10 rounded-xl grid place-items-center text-white/80 hover:bg-white/10 active:scale-95 transition-colors shrink-0">
@@ -144,8 +141,14 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
             <div className="text-[22px] font-extrabold text-white truncate flex-1 leading-tight">{title}</div>
             {right ? <div className="flex items-center gap-2 shrink-0">{right}</div> : null}
             <div className="flex items-center gap-1.5 shrink-0">
-              {([['/cart', t.tabCart, IcBagSm], ['/orders', t.tabOrders, IcOrdersSm], ['/profile', t.tabProfile, IcUserSm]] as const).map(([to, label, Ico]) => (
-                <button key={to} onClick={() => { haptic('light'); nav(to) }}
+              {([['cart', t.tabCart, IcBagSm], ['orders', t.tabOrders, IcOrdersSm], ['profile', t.tabProfile, IcUserSm]] as const).map(([k, label, Ico]) => (
+                <button key={k} onClick={() => {
+                  haptic('light')
+                  setProfilePanelOpen(false); setOrdersPanelOpen(false); setCartPanelOpen(false)
+                  if (k === 'cart') setCartPanelOpen(true)
+                  else if (k === 'orders') setOrdersPanelOpen(true)
+                  else setProfilePanelOpen(true)
+                }}
                   className="press focus-ring flex items-center gap-2 h-11 px-4 rounded-full bg-[var(--hdr-chip)] text-[14px] font-medium uppercase tracking-wide text-white hover:bg-[var(--hdr-chip-hover)] active:scale-[.97] transition-all">
                   <Ico s={16} />{label}
                 </button>
@@ -163,7 +166,6 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
     /* Text ko'k blokning ANIQ o'rtasida: pastgi ko'k masofa tepadagi
        bilan bir xil (paddingBottom = paddingTop). */
     paddingBottom: title ? 'calc(var(--hdr-title-top, 0px) + 4px)' : undefined,
-    borderRadius: '0 0 50px 50px',
-    overflow: 'hidden',
+    borderRadius: '0 0 36px 36px',
   }}>{inner}</header>
 }
