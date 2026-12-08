@@ -35,6 +35,8 @@ function Body() {
   const [busy, setBusy] = React.useState(false)
   const [qrFor, setQrFor] = React.useState<string | null>(null)
   const [qrUrl, setQrUrl] = React.useState<string | null>(null)
+  const [newCodes, setNewCodes] = React.useState<string[] | null>(null)
+  const [newQrs, setNewQrs] = React.useState<Record<string, string>>({})
 
   async function openQr(code: string) {
     setQrFor(code); setQrUrl(null)
@@ -54,10 +56,38 @@ function Body() {
         body: JSON.stringify({ action: 'review_gen', count: Number(count) || 10, once }),
       })
       const j = await r.json().catch(() => null)
-      if (r.ok && j?.ok) { haptic('success'); a.refresh() }
+      if (r.ok && j?.ok) {
+        haptic('success')
+        if (Array.isArray(j.codes) && j.codes.length) { setNewCodes(j.codes); setNewQrs({}) }
+        a.refresh()
+      }
       else { showToast(j?.error || t.aCustErr); haptic('error') }
     } catch { showToast(t.aCustErr) }
     setBusy(false)
+  }
+
+  React.useEffect(() => {
+    if (!newCodes?.length) return
+    let dead = false
+    ;(async () => {
+      try {
+        const QR = (await import('qrcode')).default
+        const m: Record<string, string> = {}
+        for (const c of newCodes) {
+          try { m[c] = await QR.toDataURL(botLink(c), { width: 360, margin: 2, color: { dark: '#101821', light: '#ffffff' } }) } catch {}
+          if (dead) return
+        }
+        if (!dead) setNewQrs(m)
+      } catch { /* popup ichida QR tugmasi bor */ }
+    })()
+    return () => { dead = true }
+  }, [newCodes])
+
+  function saveNew(code: string) {
+    const url = newQrs[code]
+    if (!url) return
+    const el = document.createElement('a')
+    el.href = url; el.download = `${code}.png`; el.click()
   }
 
   async function copy(code: string) {
@@ -138,6 +168,35 @@ function Body() {
             ))}
         </div>
       </div>
+
+      {newCodes && newCodes.length > 0 && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center px-4 pb-6" onClick={() => setNewCodes(null)}>
+          <div className="bg-[var(--panel)] border border-navy-line rounded-[22px] p-4 w-full max-w-[360px] max-h-[80dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="text-center text-[15px] font-extrabold text-[var(--ink)]">{t.aRevNew}</div>
+            <div className="mt-3 space-y-3">
+              {newCodes.map(c => (
+                <div key={c} className="bg-[var(--bg)] border border-navy-line rounded-[18px] p-3">
+                  <div className="flex items-center gap-3">
+                    {newQrs[c]
+                      ? <img src={newQrs[c]} alt="QR" className="w-[112px] h-[112px] rounded-[12px] shrink-0" />
+                      : <div className="w-[112px] h-[112px] rounded-[12px] bg-[var(--soft)] animate-pulse shrink-0" />}
+                    <div className="flex-1 min-w-0">
+                      <div className="font-mono font-extrabold text-[14.5px] text-[var(--ink)] break-all">{c}</div>
+                      <div className="mt-2 flex gap-2">
+                        <button onClick={async () => { if (await copyText(botLink(c))) { showToast(t.aRevCopied); haptic('success') } }}
+                          className="h-[40px] px-4 rounded-[14px] bg-[var(--btn)] text-[var(--btn-ink)] text-[12.5px] font-extrabold whitespace-nowrap">{t.aRevCopy}</button>
+                        <button onClick={() => saveNew(c)} disabled={!newQrs[c]}
+                          className="h-[40px] px-3 rounded-[14px] border border-navy-line text-[var(--mut)] text-[12px] font-extrabold whitespace-nowrap disabled:opacity-40">{t.aRevDownload}</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-2 text-center text-[10.5px] font-semibold text-[var(--mut)] break-all select-text">{botLink(c)}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {qrFor && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center px-4 pb-6" onClick={() => setQrFor(null)}>
