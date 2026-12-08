@@ -241,9 +241,9 @@ export default async (req, res) => {
         if (dt.getUTCFullYear() !== Number(Y) || dt.getUTCMonth() !== Number(Mo) - 1 || dt.getUTCDate() !== Number(D)) {
           return res.status(422).json({ ok: false, error: 'when_invalid' });
         }
-        if (pickupCfg.slot_minutes && (Number(H) * 60 + Number(Mi)) % pickupCfg.slot_minutes !== 0) {
-          return res.status(422).json({ ok: false, error: 'when_not_on_slot' });
-        }
+        /* Slot qadamiga tekshiruv bekor qilindi (ega qarori 2026-12-08):
+           mijoz istalgan daqiqani tanlay oladi (14:27 kabi). Faqat muddat
+           va kunlar chegarasi tekshiriladi. */
         const now = tkNow();
         const wDay = `${Y}-${Mo}-${D}`;
         const wm = Number(H) * 60 + Number(Mi);

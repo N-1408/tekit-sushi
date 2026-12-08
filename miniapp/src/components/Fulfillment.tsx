@@ -504,13 +504,14 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
       })
     }, 260)
   }
-  /* Native oynadan kelgan vaqtni eng yaqin bo'sh slotga tekislaymiz */
+  /* Native oynadan kelgan vaqt AYNAN saqlanadi (14:27 tanlansa 14:27 qoladi).
+     Faqat tanlangan kun uchun eng erta mumkin vaqtdan oldin bo'lsa, o'sha
+     eng erta vaqtga suriladi (bugun: hozirgi vaqt + tayyorlash). */
   const onNativeTime = (hm: string) => {
     if (!hm || !slots.length) return
     const target = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5))
-    let best = slots[0]
-    for (const s of slots) if (Math.abs(minOf(s) - target) < Math.abs(minOf(best) - target)) best = s
-    setTime(best)
+    const earliest = minOf(slots[0])
+    setTime(target < earliest ? slots[0] : hm)
     haptic('light')
   }
 
@@ -622,8 +623,9 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
                   <div className="text-[13.5px] font-semibold text-[var(--mut2)] px-1 py-1.5">{t.slotNone}</div>
                 ) : (
                   /* Telefonning o'z vaqt oynasi (native) ochiladi: iOSda tizim
-                     g'ildiragi, Androidda soat. Tanlangan vaqt eng yaqin bo'sh
-                     slotga tekislanadi. */
+                     g'ildiragi, Androidda soat. Tanlangan vaqt daqiqalari bilan
+                     aynan saqlanadi; faqat juda erta vaqt eng erta
+                     mumkin vaqtga suriladi. */
                   <div className="relative press focus-ring flex items-center gap-3 px-3.5 py-3 rounded-xl bg-[var(--panel)] border border-[var(--line2)] active:scale-[.99] transition-colors">
                     <span className="text-[var(--acc)] shrink-0"><IcClock s={17} /></span>
                     <span className="min-w-0 flex-1">
@@ -632,7 +634,7 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
                     </span>
                     <span className="text-[12.5px] font-extrabold text-[var(--acc)] flex items-center gap-0.5 shrink-0">{t.pickChange}<IcChevR s={13} /></span>
                     <input type="time" value={time || ''} onChange={e => onNativeTime(e.target.value)}
-                      aria-label={t.pickSchedTitle} step={Math.max(1, eff.slot_minutes) * 60}
+                      aria-label={t.pickSchedTitle}
                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer lg:hidden" />
                     {/* PC (lg+): brauzerning o'z tanlash ro'yxati — jadval slotlari.
                         Ko'rinmas input PCda ochilmasligi uchun faqat telefonda ishlaydi. */}
