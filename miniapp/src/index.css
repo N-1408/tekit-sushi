@@ -261,8 +261,8 @@ input:-webkit-autofill, textarea:-webkit-autofill, select:-webkit-autofill {
   /* Pastki chiziq bitta silliq yoy: chap va o'ng yarmi birlashib o'rtada eng
      past nuqtaga keladi (ega qarori 2026-12-08). padding-bottom yoy chiplarga
      tegib kesilmasligi uchun. */
-  border-radius: 0 0 50% 50% / 0 0 32px 32px;
-  padding-bottom: 34px; }
+  border-radius: 0 0 50% 50% / 0 0 16px 16px;
+  padding-bottom: 24px; }
 .tk-hdr-blue .tk-search-btn { background: var(--hdr-chip); border-color: var(--hdr-chip-line); color: #fff; }
 .tk-hdr-blue .tk-search-btn:hover { color: #fff; background: var(--hdr-chip-hover); }
 .tk-hdr-blue [role='tablist'] > button { background: var(--hdr-chip); color: rgba(255,255,255,.92); }

@@ -109,8 +109,8 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
     <div className={panel ? 'pb-4' : 'pb-[calc(160px+var(--sab))] lg:pb-28'}>
       {!panel && <TopBar title={t.tabProfile} />}
       <div className={panel ? 'px-4 mt-2 pb-2' : 'px-4 mt-4 lg:max-w-[760px] lg:mx-auto'}>
-        <div className="tekit-pattern rounded-[22px] p-4 flex items-center gap-3.5 shadow-lg">
-          <img src="/logo-light.png" className="w-14 h-14" alt="" />
+        <div className="tekit-pattern rounded-[18px] p-4 flex items-center gap-3.5 shadow-lg">
+          <img src="/logo-light.png" className="w-14 h-14 object-contain" alt="" />
           <div className="text-white flex-1">
             <div className="text-[16px] font-extrabold">{user?.name || cust?.name || t.brand}</div>
             <div className="text-[12px] text-white/75 font-medium">{user ? (user.phone || user.addr || t.brand) : (cust ? '+998 ' + String(cust.phone).replace(/^998/, '').replace(/(\d{2})(\d{3})(\d{2})(\d{2})/, '$1 $2 $3 $4') : t.guest)}</div>
@@ -130,14 +130,14 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
                 <div className="text-[20px] font-extrabold leading-tight">{fmt(coins.balance)} <span className="text-[13px] font-bold text-[var(--mut2)]">coin</span></div>
               </div>
               <div className="w-9 h-9 rounded-full bg-navy text-white grid place-items-center" aria-hidden>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6.5v11M9 9c0-1.4 1.3-2.5 3-2.5s3 1.1 3 2.5c0 2.7-6 1.8-6 4.5 0 1.4 1.3 2.5 3 2.5s3-1.1 3-2.5"/></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg>
               </div>
             </div>
-            {/* 20 000 coin chegarasiga progress */}
-            <div className="mt-3 h-2 rounded-full bg-navy-line overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)}>
+            {/* 20 000 coin chegarasiga progress: faqat balans yetmasa mazmunli */}
+            {!coins.can_spend && (<div className="mt-3 h-2 rounded-full bg-navy-line overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)}>
               <div className="h-full rounded-full bg-[var(--btn)] transition-[width] duration-500" style={{ width: `${Math.round(pct * 100)}%` }} />
-            </div>
-            <div className="mt-1.5 text-[12px] font-bold text-[var(--ink2)]">
+            </div>) }
+            <div className={(coins.can_spend ? 'mt-3' : 'mt-1.5') + ' text-[12px] font-bold text-[var(--ink2)]'}>
               {coins.can_spend ? t.coinsReady : t.coinsLeftToUse.replace('{n}', fmt(Math.max(0, 20000 - coins.balance)))}
             </div>
             <div className="mt-0.5 text-[12px] font-semibold text-[var(--mut2)]">{t.coinsHint}</div>

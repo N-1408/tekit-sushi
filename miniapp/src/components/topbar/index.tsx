@@ -77,6 +77,6 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
     /* Text ko'k blokning ANIQ o'rtasida: pastgi ko'k masofa tepadagi
        bilan bir xil (paddingBottom = paddingTop). */
     paddingBottom: title ? 'calc(var(--hdr-title-top, 0px) + 4px)' : undefined,
-    borderRadius: '0 0 50% 50% / 0 0 40px 40px',
+    borderRadius: '0 0 50% 50% / 0 0 20px 20px',
   }}>{inner}</header>
 }
