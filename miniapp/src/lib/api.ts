@@ -146,3 +146,20 @@ export async function custOtpVerify(phoneD: string, code: string, name?: string)
   if (!r.ok || !j.ok) throw Object.assign(new Error(j?.error || 'fail'), { code: j?.error })
   return j.customer as Cust
 }
+
+// QR sharh (reviews)
+export async function checkReviewCode(code: string): Promise<{ found: boolean; once: boolean; used: boolean }> {
+  const r = await fetch(`${API_BASE}/api/me?type=review-code&code=${encodeURIComponent(code)}`)
+  if (!r.ok) throw new Error('review failed')
+  const j = await r.json()
+  return j as { found: boolean; once: boolean; used: boolean }
+}
+
+export async function submitReview(code: string, rating: number, text: string): Promise<{ ok: boolean; error?: string }> {
+  const r = await fetch(`${API_BASE}/api/me`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ type: 'review-submit', code, rating, text }),
+  })
+  const j = await r.json().catch(() => ({ ok: false, error: 'server' }))
+  return j as { ok: boolean; error?: string }
+}

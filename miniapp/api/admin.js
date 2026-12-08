@@ -6,6 +6,7 @@ import { readSession, makeSessionToken, sessionCookieHeader, sessionEnabled } fr
 import { handleAuth } from './_auth.js';
 import { handleIikoStatus } from './_iiko-status.js';
 import { handleBotWebhook } from './_bot-webhook.js';
+import { ensureReviewTables, genReviewCodes } from './_reviews.js';
 import { syncMenu } from './_iiko.js';
 const pwLoginEnabled = () => String(process.env.ADMIN_PASSWORD_LOGIN || '0').trim() !== '0';
 
@@ -250,13 +251,15 @@ export default async (req, res) => {
   const okSchema = await ensureSchema();
   if (!okSchema) return res.status(500).json({ ok: false, error: 'DB xato' });
   const P = getPool();
+  /* QR sharh jadvallari (birinchi chaqiriqda yaratiladi, xatosi jim o'tadi) */
+  await ensureReviewTables();
 
   if (req.method === 'GET') {
     if (!(await check(req, res))) return res.status(401).json({ ok: false, error: 'auth' });
     const action = str(req.query.action || 'orders', 20);
     try {
       if (action === 'bootstrap') {
-        const [o, st, catsR, itemsR, promosR, riskR, syncR] = await Promise.all([
+        const [o, st, catsR, itemsR, promosR, riskR, syncR, revR, revCR] = await Promise.all([
           P.query(`SELECT id, created_at, name, phone, address, branch, delivery_type, payment, total, status, status_note,
                           items, note, delivery_time, promo_code, discount, iiko_order_id, iiko_error,
                           delivery_provider, delivery_status, delivery_fee, delivery_data, payment_status, payment_url
@@ -267,6 +270,8 @@ export default async (req, res) => {
           P.query(`SELECT code, percent, active FROM promos ORDER BY code`),
           P.query(`SELECT phone, count(*)::int AS cancels FROM orders WHERE status = 'cancelled' GROUP BY phone`),
           P.query(`SELECT value FROM settings WHERE key = 'iiko_last_sync'`),
+          P.query(`SELECT id, code, tg_id, name, rating, text, created_at FROM reviews ORDER BY id DESC LIMIT 200`),
+          P.query(`SELECT code, once, created_at, used_at FROM review_codes ORDER BY created_at DESC LIMIT 200`),
         ]);
         return res.status(200).json({
           ok: true,
@@ -275,6 +280,8 @@ export default async (req, res) => {
           cats: catsR.rows,
           items: itemsR.rows,
           promos: promosR.rows,
+          reviews: revR.rows,
+          review_codes: revCR.rows,
           risk: Object.fromEntries(riskR.rows.map(r => [r.phone, r.cancels])),
           iikoLastSync: (() => { try { return JSON.parse(syncR.rows[0]?.value || 'null'); } catch { return null; } })(),
         });
@@ -556,6 +563,15 @@ export default async (req, res) => {
         await P.query('UPDATE menu_categories SET sort = $2 WHERE slug = $1', [A.slug, newA]);
         await P.query('UPDATE menu_categories SET sort = $2 WHERE slug = $1', [B.slug, A.sort]);
         return res.status(200).json({ ok: true });
+      }
+
+      // ---- reviews (QR sharh) ----
+      if (act === 'review_gen') {
+        const count = Math.min(200, Math.max(1, Math.round(num(b.count, 0))));
+        if (!count) return res.status(400).json({ ok: false, error: 'soni xato' });
+        const codes = await genReviewCodes(count, b.once !== false);
+        if (!codes) return res.status(500).json({ ok: false, error: 'DB xato' });
+        return res.status(200).json({ ok: true, codes });
       }
 
       // ---- promos ----

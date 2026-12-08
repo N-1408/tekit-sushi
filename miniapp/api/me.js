@@ -13,6 +13,7 @@ import {
   normPhone, custEnabled, makeCustToken, readCust, custCookieHeader, custClearHeader,
   otpHash, genOtp, ensureCustomerTables,
 } from './_customer.js';
+import { ensureReviewTables } from './_reviews.js';
 
 const CODE_TTL = 3 * 60;        // kod 3 daqiqa yashaydi
 const RESEND_COOLDOWN = 60;     // qayta yuborish oralig'i, sekund
@@ -21,6 +22,50 @@ const OTP_TEXT = (code) => `Tekit Sushi: tasdiqlash kodingiz ${code}. Hech kimga
 
 function ipOf(req) {
   return String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim();
+}
+
+/* QR sharh: kodni tekshirish (QR havolasi ochilganda) va sharh yuborish */
+const REV_RE = /^rev_[A-Za-z0-9]{4,16}$/;
+async function handleReviewCode(req, res) {
+  const code = String(req.query?.code || '').trim().slice(0, 32);
+  if (!REV_RE.test(code)) return res.status(200).json({ ok: true, found: false });
+  const p = getPool(); if (!p) return res.status(503).json({ ok: false, error: 'db_unavailable' });
+  if (!(await ensureReviewTables())) return res.status(503).json({ ok: false, error: 'db_unavailable' });
+  try {
+    const r = await p.query('SELECT code, once, used_at FROM review_codes WHERE code = $1', [code]);
+    const row = r.rows[0];
+    if (!row) return res.status(200).json({ ok: true, found: false });
+    return res.status(200).json({ ok: true, found: true, once: !!row.once, used: !!row.used_at });
+  } catch (e) {
+    console.error('review-code', e?.message);
+    return res.status(500).json({ ok: false, error: 'server' });
+  }
+}
+
+async function handleReviewSubmit(req, res) {
+  const u = tgUserFrom(req);
+  if (!u) return res.status(401).json({ ok: false, error: 'auth' });
+  const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  const code = String(b.code || '').trim().slice(0, 32);
+  const rating = Math.round(Number(b.rating));
+  const text = String(b.text || '').trim().slice(0, 800) || null;
+  if (!REV_RE.test(code)) return res.status(400).json({ ok: false, error: 'bad_code' });
+  if (!(rating >= 1 && rating <= 5)) return res.status(400).json({ ok: false, error: 'bad_rating' });
+  if (!(await rateLimit(req, `rev-sub:${u.id}`, 10, 3600e3))) return res.status(429).json({ ok: false, error: 'too_many' });
+  const p = getPool(); if (!p) return res.status(503).json({ ok: false, error: 'db_unavailable' });
+  if (!(await ensureReviewTables())) return res.status(503).json({ ok: false, error: 'db_unavailable' });
+  try {
+    const row = (await p.query('SELECT once, used_at FROM review_codes WHERE code = $1', [code])).rows[0];
+    if (!row) return res.status(400).json({ ok: false, error: 'bad_code' });
+    if (row.once && row.used_at) return res.status(400).json({ ok: false, error: 'code_used' });
+    if (row.once) await p.query('UPDATE review_codes SET used_at = now() WHERE code = $1 AND used_at IS NULL', [code]);
+    await p.query('INSERT INTO reviews (code, tg_id, name, rating, text) VALUES ($1,$2,$3,$4,$5)',
+      [code, u.id ?? null, u.first_name || null, rating, text]);
+    return res.status(200).json({ ok: true });
+  } catch (e) {
+    console.error('review-submit', e?.message);
+    return res.status(500).json({ ok: false, error: 'server' });
+  }
 }
 
 /* Mijoz autentifikatsiyasi (web: telefon + OTP, cookie session) */
@@ -204,6 +249,8 @@ export default async (req, res) => {
     return handleCustomer(req, res, t);
   }
   if (t === 'addresses') return handleAddresses(req, res);
+  if (t === 'review-code') return handleReviewCode(req, res);
+  if (t === 'review-submit') return handleReviewSubmit(req, res);
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false });
   const u = tgUserFrom(req);
   if (!u) return res.status(401).json({ ok: false });

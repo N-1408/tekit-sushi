@@ -21,6 +21,8 @@ const T = {
       `👨‍🍳 Har bir set qo'lda, buyurtma olganda tayyorlanadi\n\n` +
       `Menyuni oching va o'zingizni mukofotlang 🎁`,
     menuBtn: '🍱 Menyuni ochish',
+    revInvite: '🙏 Salom! Taom qanday chiqdi? Pastdagi tugma bilan bir daqiqada fikr qoldiring.',
+    revBtn: '⭐ Fikr qoldirish',
     gotContact: (n, p) => `✅ Rahmat, <b>${n}</b>! Raqamingiz: <b>${p}</b>\n\nEndi eng qiziq qism — taom tanlash! 👇`,
     noContact: "Mayli, raqamsiz ham buyurtma berasiz 🙂 Menyu tayyor!",
     adminPrompt: '🔐 Admin parolini /admin <parol> shaklida yuboring. Parolni yozgan xabaringiz darhol o\u02bbchiriladi.',
@@ -49,6 +51,8 @@ const T = {
       `👨‍🍳 Каждый сет готовится вручную после заказа\n\n` +
       `Открывайте меню и побалуйте себя 🎁`,
     menuBtn: '🍱 Открыть меню',
+    revInvite: '🙏 Привет! Как вам заказ? Оставьте отзыв за минуту по кнопке ниже.',
+    revBtn: '⭐ Оставить отзыв',
     gotContact: (n, p) => `✅ Спасибо, <b>${n}</b>! Ваш номер: <b>${p}</b>\n\nТеперь самое вкусное — выбор блюд! 👇`,
     noContact: 'Хорошо, закажем и без номера 🙂 Меню готово!',
     adminPrompt: '🔐 Отправьте пароль админа в формате /admin <пароль>. Ваше сообщение с паролём сразу удалится.',
@@ -77,6 +81,8 @@ const T = {
       `👨‍🍳 Every set is made by hand, after you order\n\n` +
       `Open the menu and treat yourself 🎁`,
     menuBtn: '🍱 Open the menu',
+    revInvite: '🙏 Hi! How was your order? Leave a quick review with the button below.',
+    revBtn: '⭐ Leave a review',
     gotContact: (n, p) => `✅ Thanks, <b>${n}</b>! Number: <b>${p}</b>\n\nNow the tasty part — picking dishes! 👇`,
     noContact: "No worries, you can order without a number 🙂 Menu's ready!",
     adminPrompt: '🔐 Send the admin password as /admin <password>. Your message with the password is deleted right away.',
@@ -138,6 +144,14 @@ async function handleUpdate(u) {
   if (u.message) {
     const m = u.message, from = m.from || {}, chat = m.chat || {};
     if (m.text && (m.text === '/start' || m.text.startsWith('/start '))) {
+      /* QR sharh havolasi: /start rev_XXXXXX → sharh ekranini ochadigan tugma */
+      const pay = m.text.split(/\s+/).slice(1).join(' ').trim();
+      if (pay && /^rev_[A-Za-z0-9]{4,16}$/.test(pay)) {
+        await upsertUser(from.id, from.first_name || 'Siz', from.username);
+        const tr = t(await getUser(from.id));
+        const url = WEBAPP_URL.replace(/\/?$/, '/') + 'review?code=' + pay;
+        return api('sendMessage', { chat_id: chat.id, text: tr.revInvite, reply_markup: { inline_keyboard: [[{ text: tr.revBtn, web_app: { url } }]] } });
+      }
       const dbUser = await getUser(from.id);
       const tr = t(dbUser);
       await upsertUser(from.id, from.first_name || 'Siz', from.username);
