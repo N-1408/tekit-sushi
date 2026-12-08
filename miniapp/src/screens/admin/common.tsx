@@ -5,6 +5,7 @@ import { useStore } from '../../lib/store'
 import { tgUser, haptic, hasNativeBack } from '../../lib/tg'
 import { setPageBack } from '../../lib/backstack'
 import { adminSession } from '../../lib/api'
+import { adminKeyGet, adminKeySet, adminKeyClear, adminOkGet, adminOkSet, adminDataGet, adminDataSet, migrateLegacyAdminStorage } from '../../lib/adminkey'
 import { authHeaders, tgOAuthStart, tgOAuthConfigured, tgOAuthFinish, tgOAuthStartUser, tgOAuthFinishUser, startSessionWatch } from '../../lib/admin'
 import { tgWidgetLogin } from '../../lib/api'
 import { ThemeToggle } from '../../components/ui'
@@ -33,8 +34,8 @@ export const useAdmin = () => React.useContext(ACtx)
 export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?: boolean }) {
   const { role, showToast } = useStore()
   const uid = tgUser()?.id
-  const [key, setKey] = React.useState(() => { try { return localStorage.getItem('tk-admin') || '' } catch { return '' } })
-  const [wasOk] = React.useState(() => { try { return localStorage.getItem('tk-admin-ok') === '1' } catch { return false } })
+  const [key, setKey] = React.useState(() => { migrateLegacyAdminStorage(); return adminKeyGet() })
+  const [wasOk] = React.useState(() => adminOkGet())
   const { roleReady } = useStore()
   const [phoneLogin, setPhoneLogin] = React.useState(false)
   const [phone, setPhone] = React.useState('')
@@ -47,9 +48,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
   const [tgState, setTgState] = React.useState<'' | 'pending' | 'fail'>('')
   const [tgErr, setTgErr] = React.useState<string | null>(null)
   const [checking, setChecking] = React.useState(true)
-  const [data, setData] = React.useState<AdminData | null>(() => {
-    try { const v = localStorage.getItem('tk-admin-data'); return v ? JSON.parse(v) : null } catch { return null }
-  })
+  const [data, setData] = React.useState<AdminData | null>(() => adminDataGet<AdminData>())
   const roleOk = !!uid && role === 'admin'
 
   React.useEffect(() => { startSessionWatch() }, [])
@@ -69,15 +68,15 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
     if (!k) return false
     try {
       const r = await fetch('/api/admin?action=promos', { headers: { 'X-Admin-Key': k } })
-      if (r.ok) { try { localStorage.setItem('tk-admin', k); localStorage.setItem('tk-admin-ok', '1') } catch {}; return true }
+      if (r.ok) { adminKeySet(k); adminOkSet(); return true }
       return false
     } catch { return false }
   }, [])
 
   React.useEffect(() => {
-    if (roleOk) { try { localStorage.setItem('tk-admin-ok', '1') } catch {}; return }
+    if (roleOk) { adminOkSet(); return }
     if (!key) return
-    verify(key).then(ok => { if (!ok) { try { localStorage.removeItem('tk-admin') } catch {}; setKey('') } })
+    verify(key).then(ok => { if (!ok) { adminKeyClear(); setKey('') } })
   }, [roleOk, key, verify])
   // Telefon bilan kirish: bazada telefon raqami bor admin bormi — serverdan so'raymiz
   React.useEffect(() => {
@@ -116,7 +115,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
   const update = React.useCallback((patch: Partial<AdminData>) => {
     setData(d => {
       const n = { ...(d || EMPTY_DATA), ...patch }
-      try { localStorage.setItem('tk-admin-data', JSON.stringify(n)) } catch {}
+      adminDataSet(n)
       return n
     })
   }, [])
@@ -129,7 +128,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
       if (j?.ok) {
         const n: AdminData = { orders: j.orders || [], stats: j.stats || null, cats: j.cats || [], items: j.items || [], promos: j.promos || [], reviews: j.reviews || [], review_codes: j.review_codes || [] }
         setData(n)
-        try { localStorage.setItem('tk-admin-data', JSON.stringify(n)) } catch {}
+        adminDataSet(n)
       }
     } catch {}
   }, [key, role, uid])
@@ -151,7 +150,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
       if (j?.ok) {
         const n: AdminData = { orders: j.orders || [], stats: j.stats || null, cats: j.cats || [], items: j.items || [], promos: j.promos || [], reviews: j.reviews || [], review_codes: j.review_codes || [] }
         setData(n)
-        try { localStorage.setItem('tk-admin-data', JSON.stringify(n)) } catch {}
+        adminDataSet(n)
       }
     } catch {}
   }, [H])

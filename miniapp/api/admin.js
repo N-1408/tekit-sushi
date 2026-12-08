@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { getPool } from './_db.js';import { createDelivery } from './_delivery.js';
+import { getPool } from './_db.js';import { createDelivery, cancelDelivery } from './_delivery.js';
 import { notifyUser } from './_notify.js';
 import { tgUserFrom, cors, failGuard, recordFail, safeEqual, rateLimit } from './_verify.js';
 import { readSession, makeSessionToken, sessionCookieHeader, sessionEnabled } from './_session.js';
@@ -477,6 +477,10 @@ export default async (req, res) => {
                 [d.external_id ? String(d.external_id) : null, d.status, id]);
             }
           } catch (de) { console.error('delivery dispatch', de?.message); }
+        }
+        // Bekor qilinsa: Millennium'ga ham bekor xabari (change_order_state, state 34)
+        if (st === 'cancelled' && prov === 'millennium') {
+          try { await cancelDelivery(id); } catch (ce) { console.error('delivery cancel', ce?.message); }
         }
         // Mijozga Telegram xabari (bepul)
         try {

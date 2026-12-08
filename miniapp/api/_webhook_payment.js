@@ -1,7 +1,7 @@
 import { getPool } from './_db.js';
 import { cors } from './_verify.js';
 import { checkMulticardSign, checkPaymentWebhookSecret } from './_payment.js';
-import { createDelivery } from './_delivery.js';
+import { createDelivery, scheduleDelivery } from './_delivery.js';
 
 // Multicard holatlari: draft | progress | success | error | revert
 const LEGACY = {
@@ -84,7 +84,7 @@ export const paymentHandler = async (req, res) => {
     // To'lovdan keyin taksi avtomatik chaqiriladi (onlayn to'lovda buyurtma paytdan keyin yuboriladi)
     if (order.delivery_type === 'delivery' && !order.delivery_status) {
       try {
-        const d = await createDelivery({
+        const d = await scheduleDelivery({
           id: order.id, address: order.address, phone: order.phone,
           name: order.name, note: order.note, total,
         });

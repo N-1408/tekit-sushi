@@ -1,75 +1,114 @@
 import crypto from 'crypto';
+import https from 'https';
 import { getPool } from './_db.js';
 import { safeEqual } from './_verify.js';
 
 // Yetkazib berish adapter qatlami: DELIVERY_PROVIDER = own | millennium | noor
 //
-// Millennium (Taxi-Master, TM API) shartnomasi (2026-12-05):
-//   MILLENNIUM_API_URL       — TMServer manzili, masalan https://host:port/TM
-//   MILLENNIUM_TOKEN         — TM "Открытое API (CommonAPI)" maxfiy kaliti (api_key)
-//   DELIVERY_WEBHOOK_SECRET  — Millennium status webhookining Authorization qiymati
+// Millennium (Taxi-Master) CommonAPI (2026-12-08, Vladislav yo'riqnomasi):
+//   MILLENNIUM_API_URL          — TMServer manzili, masalan https://millennium.tm.taxi:8089
+//   MILLENNIUM_TOKEN            — TM "Открытое API (CommonAPI)" maxfiy kaliti (Signature uchun)
+//   MILLENNIUM_USER_ID          — CommonAPI foydalanuvchi id (X-User-Id sarlavhasi)
+//   MILLENNIUM_CLIENT_ID        — TM client_id (calc_order_cost2/create_order2 so'raydi)
+//   MILLENNIUM_CREW_GROUP_TEST  — test buyurtmalar crew_group_id (standart 25)
+//   MILLENNIUM_CREW_GROUP_REAL  — haqiqiy buyurtmalar crew_group_id (standart 4)
+//   MILLENNIUM_TEST_MODE        — '1' bo'lsa test crew group ishlatiladi
+//   MILLENNIUM_ALLOW_BAD_TLS    — '1' bo'lsa Millennium sertifikat zanjiri tekshirilmaydi
+//                                 (ularning zanjiri buzilgan: unable to verify the first certificate)
+//   DELIVERY_WEBHOOK_SECRET     — Millennium status webhookining Authorization qiymati
 //
-// Shartnomadagi oqim:
-//   1) hisob-kitob: TM API "Расчет суммы заказа 2"          -> quoteDelivery
-//   2) buyurtma yaratish: TM API "Создание нового заказа 2" -> createDelivery
-//   3) Millennium holatni /api/webhook/delivery ga yuboradi: kuryer qabul qildi,
-//      manzilda, mashinada (yetkazilmoqda), mijozga topshirildi, bajarildi —
-//      haydovchi, mashina, kordinatalar va summa bilan.
-// So'rov maydonlarining aniq nomlari Millennium namuna so'rovlari kelganda
-// shu faylning bitta joyida (tmCall chaqiruvlari) tekshiriladi.
+// Oqim (TM_API, help.taximaster.ru — CommonAPI yo'li common_api/1.0/<method>):
+//   1) hisob-kitob:  calc_order_cost2     -> quoteDelivery
+//   2) buyurtma:     create_order2        -> createDelivery
+//   3) bekor qilish: change_order_state (state_id=34) -> cancelDelivery
+//   4) Millennium holatni /api/webhook/delivery ga yuboradi (xarita _webhook_delivery.js da).
+// crew_group_id tarifni o'zi tanlaydi: summa va tarif maydonlari yuborilmaydi.
 
 const TM_TIMEOUT = 8000;
 
-// TM CommonAPI protokoli (help.taximaster.ru TM_API):
-//   URL: <MILLENNIUM_API_URL>/common_api/1.0/<method>
-//   Har bir so'rovda Signature header: MD5(paramlar qatori + maxfiy kalit).
-//   Paramlar application/x-www-form-urlencoded (yoki GET uchun URI query).
-//   TM har doim HTTP 200 qaytaradi; natija { code, descr, data }.
-//   Ixtiyoriy X-User-Id header (CommonAPI foydalanuvchi): MILLENNIUM_USER_ID.
-// MILLENNIUM_TOKEN = TM "Открытое API" maxfiy kaliti (Signature uchun),
-// api_key maydoni sifatida emas.
-async function tmCall(method, params = {}, httpMethod = 'POST') {
+// TM har doim HTTP 200 qaytaradi; natija { code, descr, data }.
+// So'rov node:https orqali: Millennium TLS zanjiri buzilgan bo'lsa ham
+// MILLENNIUM_ALLOW_BAD_TLS=1 bilan FAQAT shu so'rovlar uchun tekshiruv o'chadi
+// (boshqa hostlarga ta'sir qilmaydi).
+// Paramlar JSON body sifatida yuboriladi (test 2026-12-08: forma urlencode code 10 qaytaradi,
+// JSON esa code 0). Signature = MD5(JSON string + maxfiy kalit).
+async function tmCall(method, params = {}) {
   const base = (process.env.MILLENNIUM_API_URL || '').replace(/\/+$/, '');
   const key = process.env.MILLENNIUM_TOKEN || '';
   if (!base || !key) return { ok: false, unconfigured: true };
-  const paramString = new URLSearchParams(params).toString();
-  const url = httpMethod === 'GET'
-    ? `${base}/common_api/1.0/${method}?${paramString}`
-    : `${base}/common_api/1.0/${method}`;
+  const bodyString = JSON.stringify(params);
   const headers = {
-    Signature: crypto.createHash('md5').update(`${paramString}${key}`).digest('hex'),
+    Signature: crypto.createHash('md5').update(`${bodyString}${key}`).digest('hex'),
+    'Content-Type': 'application/json',
   };
   const uid = (process.env.MILLENNIUM_USER_ID || '').trim();
   if (uid) headers['X-User-Id'] = uid;
-  if (httpMethod !== 'GET') headers['Content-Type'] = 'application/x-www-form-urlencoded';
+  const url = new URL(`${base}/common_api/1.0/${method}`);
   try {
-    const r = await fetch(url, {
-      method: httpMethod,
-      headers,
-      body: httpMethod === 'GET' ? undefined : paramString,
-      signal: AbortSignal.timeout(TM_TIMEOUT),
+    const raw = await new Promise((resolve, reject) => {
+      const req = https.request(url, {
+        method: 'POST',
+        headers,
+        rejectUnauthorized: process.env.MILLENNIUM_ALLOW_BAD_TLS !== '1',
+        timeout: TM_TIMEOUT,
+      }, (res) => {
+        let chunks = '';
+        res.on('data', (c) => { chunks += c; });
+        res.on('end', () => resolve(chunks));
+      });
+      req.on('timeout', () => req.destroy(new Error('timeout')));
+      req.on('error', reject);
+      req.end(bodyString);
     });
-    const j = await r.json().catch(() => ({}));
-    return { ok: r.ok && Number(j.code ?? -1) === 0, body: j };
+    const j = JSON.parse(raw || '{}');
+    return { ok: Number(j.code ?? -1) === 0, body: j };
   } catch (e) {
-    console.error('tm api', e?.message);
+    console.error('tm api', method, e?.message);
     return { ok: false, body: {} };
   }
 }
 
-// Filial pickup manzillari (koordinata hozircha manzil matni o'rniga;
-// egadan ko'cha manzillari tasdiqlangach almashtiriladi)
+// Filial pickup nuqtalari (kuryer olib ketadigan joy: manzil matni + kordinata)
 const BRANCH_PICKUP = {
-  sampi: 'Tekit Sushi, Sampi filiali (41.355357, 69.334227)',
-  mirobod: "Tekit Sushi, Mirobod filiali — Parkwood (41.28666, 69.27274)",
+  sampi:   { address: 'Tekit Sushi, Sampi filiali',                lat: 41.355357, lon: 69.334227 },
+  mirobod: { address: 'Tekit Sushi, Mirobod filiali — Parkwood',   lat: 41.28666,  lon: 69.27274 },
 };
 
-async function orderBranchId(orderId) {
+// Buyurtma bazasidan: filial pickup nuqtasi + mijoz kordinatalari (orders.lat/lon)
+async function orderPoint(orderId) {
   try {
-    const q = await getPool().query('SELECT branch FROM orders WHERE id=$1', [String(orderId)]);
+    const q = await getPool().query('SELECT branch, lat, lon FROM orders WHERE id=$1', [String(orderId)]);
     const bid = String(q.rows[0]?.branch || '').trim().toLowerCase();
-    return bid === 'nukus' ? 'mirobod' : bid; // eski buyurtmalar uchun moslash
-  } catch { return ''; }
+    const branchId = bid === 'nukus' ? 'mirobod' : bid; // eski buyurtmalar uchun moslash
+    const row = q.rows[0] || {};
+    const dest = Number.isFinite(Number(row.lat)) && Number.isFinite(Number(row.lon))
+      ? { lat: Number(row.lat), lon: Number(row.lon) } : null;
+    return { branch: BRANCH_PICKUP[branchId] || BRANCH_PICKUP.sampi, dest };
+  } catch { return { branch: BRANCH_PICKUP.sampi, dest: null }; }
+}
+
+// crew_group_id: test (25) yoki haqiqiy (4) — tarifni o'zi tanlaydi
+function crewGroupId() {
+  // JSON body uchun raqam bo'lishi shart: TM string qabul qilmaydi (code 9).
+  return Number(process.env.MILLENNIUM_TEST_MODE === '1'
+    ? (process.env.MILLENNIUM_CREW_GROUP_TEST || '25')
+    : (process.env.MILLENNIUM_CREW_GROUP_REAL || '4'));
+}
+
+function clientIdParam() {
+  const c = (process.env.MILLENNIUM_CLIENT_ID || '').trim();
+  return c ? { client_id: Number(c) } : {};
+}
+
+// TM source_time: YYYYMMDDHHMMSS (Toshkent vaqti)
+function tmSourceTime() {
+  const p = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+  }).formatToParts(new Date());
+  const g = (t) => (p.find((x) => x.type === t) || {}).value || '';
+  const hh = g('hour') === '24' ? '00' : g('hour');
+  return `${g('year')}${g('month')}${g('day')}${hh}${g('minute')}${g('second')}`;
 }
 
 // TM javobidan ularning buyurtma ID si
@@ -87,17 +126,21 @@ export async function createDelivery(order) {
   const APP_ORIGIN = process.env.APP_ORIGIN || '';
   try {
     if (provider === 'millennium') {
-      // TM API "Создание нового заказа 2"
-      const bid = await orderBranchId(order.id);
-      const payload = {
-        external_id: String(order.id),                 // holat webhookida shu orqali ham topiladi
+      // TM API "Создание нового заказа 2" (create_order2)
+      const { branch, dest } = await orderPoint(order.id);
+      const params = {
+        crew_group_id: crewGroupId(),
         phone: String(order.phone || '').replace(/[^\d+]/g, ''),
-        client_name: order.name || '',
-        source: BRANCH_PICKUP[bid] || BRANCH_PICKUP.sampi,  // kuryer olib ketadigan joy (restoran)
-        dest: order.address || '',                          // mijoz manzili
+        addresses: [
+          { address: branch.address, lat: branch.lat, lon: branch.lon },
+          { address: order.address || '', ...(dest ? { lat: dest.lat, lon: dest.lon } : {}) },
+        ],
+        source_time: tmSourceTime(),
         comment: [order.note, order.addr_note, order.status_note].filter(Boolean).join('; ').slice(0, 500),
+        check_duplicate: false,
+        ...clientIdParam(),
       };
-      const r = await tmCall('create_order', payload);
+      const r = await tmCall('create_order2', params);
       if (r.unconfigured) return { provider, status: 'unconfigured' };
       if (!r.ok) return { provider, status: 'error', raw: r.body };
       const oid = tmOrderId(r.body);
@@ -131,6 +174,42 @@ export async function createDelivery(order) {
   return { provider: 'own', status: 'manual' };
 }
 
+// Millennium: taksi to'lovdan MILLENNIUM_DISPATCH_DELAY_MINUTES (default 7) daqiqa
+// keyin chaqiriladi — oshxona buyurtmani tayyorlaganda kuryer yetib keladi.
+// Navbat bazada saqlanadi (orders.dispatch_at), server qayta ishga tushsa ham
+// yo'qolmaydi; server/index.js har 30 soniyada navbatni tekshiradi.
+export async function scheduleDelivery(order) {
+  const provider = (process.env.DELIVERY_PROVIDER || 'own').trim().toLowerCase();
+  if (provider !== 'millennium') return createDelivery(order);
+  const raw = Number(process.env.MILLENNIUM_DISPATCH_DELAY_MINUTES);
+  const delayMin = Number.isFinite(raw) && raw >= 0 ? Math.round(raw) : 7;
+  await getPool().query(
+    `UPDATE orders SET dispatch_at = now() + make_interval(mins => $2), taxi_attempts = 0
+     WHERE id=$1 AND dispatch_at IS NULL`,
+    [String(order.id), delayMin]
+  );
+  return { provider, status: 'scheduled' };
+}
+
+// Buyurtmani bekor qilish: TM "change_order_state", state_id = 34 (Vladislav, 2026-12-08).
+// order_id sifatida Millennium'ning o'z buyurtma ID si (delivery_external_id) yuboriladi.
+export async function cancelDelivery(orderId, externalId) {
+  const provider = (process.env.DELIVERY_PROVIDER || 'own').trim().toLowerCase();
+  if (provider !== 'millennium') return { provider, status: 'skip' };
+  let target = externalId || null;
+  if (!target && orderId != null) {
+    try {
+      const q = await getPool().query('SELECT delivery_external_id FROM orders WHERE id=$1', [String(orderId)]);
+      target = q.rows[0]?.delivery_external_id || null;
+    } catch { target = null; }
+  }
+  if (!target) return { provider, status: 'error', error: 'external_id yo\u2018q' };
+  const r = await tmCall('change_order_state', { order_id: Number(target), state_id: 34 });
+  if (r.unconfigured) return { provider, status: 'unconfigured' };
+  if (!r.ok) return { provider, status: 'error', raw: r.body };
+  return { provider, status: 'cancelled', raw: r.body };
+}
+
 // Mijozga eng yaqin filial (kordinata bo'yicha); kordinata yo'q bo'lsa sampi
 function nearestBranchId(lat, lon) {
   const coords = { sampi: [41.355357, 69.334227], mirobod: [41.28666, 69.27274] };
@@ -149,22 +228,34 @@ export function checkDeliveryWebhookSecret(secret) {
 }
 
 // Yetkazib berish narxi.
-// Millennium: TM API "Расчет суммы заказа 2" (manzil + telefon).
-// Narx chiqmasa null qaytadi: narx noma'lum (UI "tasdiqlanganda hisoblanadi").
+// Millennium: TM API "Расчет суммы заказа 2" (calc_order_cost2) — kordinata asosida,
+// crew_group_id tarifni tanlaydi. Narx chiqmasa null qaytadi: narx noma'lum
+// (UI "tasdiqlanganda hisoblanadi").
 export async function quoteDelivery(payload) {
   const provider = (process.env.DELIVERY_PROVIDER || 'own').trim().toLowerCase();
   if (provider === 'millennium' && process.env.MILLENNIUM_API_URL && process.env.MILLENNIUM_TOKEN) {
-    const r = await tmCall('calc_order_cost', {
-      source: BRANCH_PICKUP[nearestBranchId(payload.lat, payload.lon)] || BRANCH_PICKUP.sampi,
-      dest: payload.address || '',
-    });
+    const destOk = Number.isFinite(Number(payload.lat)) && Number.isFinite(Number(payload.lon));
+    if (!destOk) return { provider, price: null, source: 'none' }; // kordinatasiz hisob yo'q
+    const branch = BRANCH_PICKUP[nearestBranchId(payload.lat, payload.lon)] || BRANCH_PICKUP.sampi;
+    const params = {
+      crew_group_id: crewGroupId(),
+      source_time: tmSourceTime(),
+      source_lat: branch.lat,
+      source_lon: branch.lon,
+      dest_lat: Number(payload.lat),
+      dest_lon: Number(payload.lon),
+      analyze_route: true,
+      ...clientIdParam(),
+    };
+    const r = await tmCall('calc_order_cost2', params);
     if (r.ok) {
       const d = r.body?.data || r.body || {};
-      const price = Number(d.price ?? d.sum ?? d.total ?? d.amount ?? d.cost);
+      const price = Number(d.price ?? d.sum ?? d.total_sum ?? d.total ?? d.amount ?? d.cost);
       if (price > 0) return { provider, price: Math.round(price), source: 'api' };
+    } else if (r.body && Object.keys(r.body).length) {
+      console.error('tm calc_order_cost2', JSON.stringify(r.body).slice(0, 300));
     }
-    // Narx aniqlanmasa: 15 000 o'yib chiqarmaymiz — null (UI "buyurtma
-    // tasdiqlanganda hisoblanadi" deb ko'rsatadi).
+    // Narx aniqlanmasa: null (UI "buyurtma tasdiqlanganda hisoblanadi" deb ko'rsatadi).
     return { provider, price: null, source: 'none' };
   }
   if (provider === 'noor') {
