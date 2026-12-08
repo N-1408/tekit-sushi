@@ -23,8 +23,6 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
   const kindLabel = (k: string) => (t as any)['coinsKind_' + k] || k
   /* Coin progressi: 20 000 coin chegarasiga (bepul yetkazib berish progressi uslubida) */
   const pct = coins ? Math.min(1, Math.max(0, coins.balance) / 20000) : 0
-  /* Keyingi buyurtmada qancha coin yig'iladi: oxirgi buyurtma summasining 1,5% */
-  const est = myOrders.length && myOrders[0].sum > 0 ? Math.round(myOrders[0].sum * 0.015) : 0
   const nav = useNavigate()
   const [sheet, setSheet] = React.useState<null | 'branches' | 'contacts' | 'delivery' | 'about'>(null)
   const [mapFor, setMapFor] = React.useState<Branch | null>(null)
@@ -123,7 +121,7 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
             Balans 20 000 coin dan oshsa buyurtmada ishlatiladi. Modul doim ko'rinadi,
             bepul yetkazib berish progressi uslubidagi to'plash progressi bilan. */}
         {coins && (
-          <div className="bg-navy-soft border border-navy/20 rounded-[18px] px-4 py-3.5 mb-2.5">
+          <div className="mt-2.5 bg-navy-soft border border-navy/20 rounded-[18px] px-4 py-3.5 mb-2.5">
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-[11.5px] font-bold text-[var(--mut2)] uppercase tracking-wide">{t.coinsTitle}</div>
@@ -141,7 +139,6 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
               {coins.can_spend ? t.coinsReady : t.coinsLeftToUse.replace('{n}', fmt(Math.max(0, 20000 - coins.balance)))}
             </div>
             <div className="mt-0.5 text-[12px] font-semibold text-[var(--mut2)]">{t.coinsHint}</div>
-            {est > 0 && <div className="mt-0.5 text-[12px] font-bold text-emerald-600">{t.coinsNext.replace('{n}', fmt(est))}</div>}
             {coins.history.length > 0 && (
               <div className="mt-3 space-y-2 border-t border-navy-line pt-2.5">
                 {coins.history.slice(0, 3).map((h, i) => (
