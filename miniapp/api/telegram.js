@@ -153,7 +153,7 @@ async function handleUpdate(u) {
         await upsertUser(from.id, from.first_name || 'Siz', from.username);
         const tr = t(await getUser(from.id));
         const url = WEBAPP_URL.replace(/\/?$/, '/') + 'review?code=' + pay;
-        return api('sendMessage', { chat_id: chat.id, text: tr.revInvite, reply_markup: { inline_keyboard: [[{ text: tr.revBtn, web_app: { url } }, { text: tr.revOpen, url }]] } });
+        return api('sendMessage', { chat_id: chat.id, text: tr.revInvite, reply_markup: { inline_keyboard: [[{ text: tr.revBtn, web_app: { url } }]] } });
       }
       const dbUser = await getUser(from.id);
       const tr = t(dbUser);

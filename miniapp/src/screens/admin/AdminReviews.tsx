@@ -8,7 +8,7 @@ export default function AdminReviews() {
   return <Body />
 }
 
-const botLink = (code: string) => `https://t.me/tekitsushi_bot?start=${code}`
+const botLink = (code: string) => `${window.location.origin}/review?code=${code}`
 
 /* Clipboard Telegram WebView'da odatda bloklangan: xavfsiz nusxalash */
 async function copyText(text: string): Promise<boolean> {

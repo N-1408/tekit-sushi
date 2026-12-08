@@ -46,7 +46,7 @@ export default function Review() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--bg)] flex flex-col">
+    <div className="min-h-[100dvh] bg-[var(--bg)] flex flex-col pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+10px)]">
       <div className="px-4 pt-7 pb-1 text-center">
         <div className="text-[12px] font-extrabold uppercase tracking-[0.2em] text-[var(--mut2)]">Tekit Sushi</div>
         <h1 className="mt-2 text-[24px] font-extrabold text-[var(--ink)]">{state === 'done' ? t.revThanks : t.revTitle}</h1>
