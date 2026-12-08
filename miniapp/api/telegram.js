@@ -1,7 +1,7 @@
 import { getPool } from './_db.js';
 import { safeEqual } from './_verify.js';
 const TOKEN = process.env.BOT_TOKEN || '';
-const WEBAPP_URL = process.env.WEBAPP_URL || 'https://tekit-sushi-miniapp.vercel.app/';
+const WEBAPP_URL = process.env.WEBAPP_URL || 'https://app.tekit.uz/';
 
 
 const T = {
@@ -23,6 +23,7 @@ const T = {
     menuBtn: '🍱 Menyuni ochish',
     revInvite: '🙏 Salom! Taom qanday chiqdi? Pastdagi tugma bilan bir daqiqada fikr qoldiring.',
     revBtn: '⭐ Fikr qoldirish',
+    revOpen: '🌐 Brauzerda ochish',
     gotContact: (n, p) => `✅ Rahmat, <b>${n}</b>! Raqamingiz: <b>${p}</b>\n\nEndi eng qiziq qism — taom tanlash! 👇`,
     noContact: "Mayli, raqamsiz ham buyurtma berasiz 🙂 Menyu tayyor!",
     adminPrompt: '🔐 Admin parolini /admin <parol> shaklida yuboring. Parolni yozgan xabaringiz darhol o\u02bbchiriladi.',
@@ -53,6 +54,7 @@ const T = {
     menuBtn: '🍱 Открыть меню',
     revInvite: '🙏 Привет! Как вам заказ? Оставьте отзыв за минуту по кнопке ниже.',
     revBtn: '⭐ Оставить отзыв',
+    revOpen: '🌐 Открыть в браузере',
     gotContact: (n, p) => `✅ Спасибо, <b>${n}</b>! Ваш номер: <b>${p}</b>\n\nТеперь самое вкусное — выбор блюд! 👇`,
     noContact: 'Хорошо, закажем и без номера 🙂 Меню готово!',
     adminPrompt: '🔐 Отправьте пароль админа в формате /admin <пароль>. Ваше сообщение с паролём сразу удалится.',
@@ -83,6 +85,7 @@ const T = {
     menuBtn: '🍱 Open the menu',
     revInvite: '🙏 Hi! How was your order? Leave a quick review with the button below.',
     revBtn: '⭐ Leave a review',
+    revOpen: '🌐 Open in browser',
     gotContact: (n, p) => `✅ Thanks, <b>${n}</b>! Number: <b>${p}</b>\n\nNow the tasty part — picking dishes! 👇`,
     noContact: "No worries, you can order without a number 🙂 Menu's ready!",
     adminPrompt: '🔐 Send the admin password as /admin <password>. Your message with the password is deleted right away.',
@@ -150,7 +153,7 @@ async function handleUpdate(u) {
         await upsertUser(from.id, from.first_name || 'Siz', from.username);
         const tr = t(await getUser(from.id));
         const url = WEBAPP_URL.replace(/\/?$/, '/') + 'review?code=' + pay;
-        return api('sendMessage', { chat_id: chat.id, text: tr.revInvite, reply_markup: { inline_keyboard: [[{ text: tr.revBtn, web_app: { url } }]] } });
+        return api('sendMessage', { chat_id: chat.id, text: tr.revInvite, reply_markup: { inline_keyboard: [[{ text: tr.revBtn, web_app: { url } }, { text: tr.revOpen, url }]] } });
       }
       const dbUser = await getUser(from.id);
       const tr = t(dbUser);
@@ -179,7 +182,7 @@ async function handleUpdate(u) {
         await upsertUser(from.id, from.first_name || 'Siz', from.username);
         const p = getPool();
         if (p) { try { await p.query(`UPDATE bot_users SET role='admin' WHERE tg_id=$1`, [from.id]); } catch {} }
-        const adminUrl = (process.env.WEBAPP_URL || 'https://tekit-sushi-miniapp.vercel.app/').replace(/\/?$/, '/') + 'admin';
+        const adminUrl = (process.env.WEBAPP_URL || 'https://app.tekit.uz/').replace(/\/?$/, '/') + 'admin';
         return api('sendMessage', { chat_id: chat.id, text: tr.adminOk, reply_markup: { inline_keyboard: [[{ text: tr.adminBtn, web_app: { url: adminUrl } }]] } });
       }
       const r = await api('sendMessage', { chat_id: chat.id, text: tr.adminErr });
