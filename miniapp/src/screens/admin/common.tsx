@@ -207,7 +207,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
               <input value={phone} onChange={e => setPhone(e.target.value)} type="tel" inputMode="numeric"
                 className="mt-2.5 w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium outline-none focus:border-[var(--btn)]" placeholder="+998 90 123 45 67" />
               <input value={ppass} onChange={e => setPpass(e.target.value)} type="password"
-                className="mt-2.5 w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium outline-none focus:border-[var(--btn)]" placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" />
+                className="mt-2.5 w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium outline-none focus:border-[var(--btn)]" placeholder="••••••••" />
               <button onClick={() => { void phoneLoginSubmit() }} disabled={pbusy}
                 className="press mt-3 w-full py-3.5 rounded-2xl bg-[var(--btn)] text-[var(--btn-ink)] text-[15px] font-extrabold shadow-[0_10px_22px_-8px_rgba(15,30,154,.6)] active:scale-[.98] transition-transform disabled:opacity-60">
                 {t.login}
