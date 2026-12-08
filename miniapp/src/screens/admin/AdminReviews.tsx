@@ -1,16 +1,17 @@
 import React from 'react'
 import { useStore } from '../../lib/store'
-import { AdminTopBar, Btn, Field, inputCls, useAdmin } from './common'
+import { AdminTopBar, useAdmin } from './common'
 import { haptic } from '../../lib/tg'
 
-/* QR sharhlar: ikki bo'lim — HAVOLALAR (bot kodlari + universal brauzer havolasi) va KELGAN FIKRLAR.
-   Telegram kodi faqat Telegram QR bilan; brauzer havolasi hamma uchun bitta, yaratilmaydi. */
+/* QR sharhlar: HAVOLALAR (doimiy Telegram + brauzer havolalari, eski kodlar) va KELGAN FIKRLAR.
+   Doimiy havolalar QR qutilarga chop etiladi — hech qachon o'zgarmaydi; ochildi soni ko'rsatiladi. */
 export default function AdminReviews() {
   return <Body />
 }
 
+const TG_LINK = 'https://tekit.uz/review_telegram'
+const WEB_LINK = 'https://tekit.uz/review'
 const botLinkOf = (code: string) => `https://t.me/tekitsushi_bot?start=${code}`
-const webLinkOf = (code?: string) => `${window.location.origin}/review${code ? `?code=${code}` : ''}`
 
 /* Clipboard Telegram WebView'da odatda bloklangan: xavfsiz nusxalash */
 async function copyText(text: string): Promise<boolean> {
@@ -42,59 +43,20 @@ function Body() {
   const a = useAdmin()
   const reviews: any[] = a.data?.reviews || []
   const codes: any[] = a.data?.review_codes || []
-  const [count, setCount] = React.useState('1')
-  const [once, setOnce] = React.useState(false)
-  const [busy, setBusy] = React.useState(false)
+  const clicks: any = a.data?.clicks || {}
   const [delArmed, setDelArmed] = React.useState<string | null>(null)
 
-  /* yaratish popup (bot havolalari) */
-  const [newCodes, setNewCodes] = React.useState<string[] | null>(null)
-  const [newQrs, setNewQrs] = React.useState<Record<string, string>>({})
+  /* doimiy havola QR modali */
+  const [popKind, setPopKind] = React.useState<'tg' | 'web' | null>(null)
+  const [popQr, setPopQr] = React.useState<string | null>(null)
+  async function openLinkQr(kind: 'tg' | 'web') {
+    setPopKind(kind); setPopQr(null)
+    try { setPopQr(await qrDataUrl(kind === 'tg' ? TG_LINK : WEB_LINK, 560)) } catch {}
+  }
 
-  /* QR modal: Telegram kodi — faqat Telegram QR */
+  /* eski kod QR modali (faqat Telegram QR) */
   const [qrFor, setQrFor] = React.useState<string | null>(null)
   const [qrUrl, setQrUrl] = React.useState<string | null>(null)
-
-  /* Universal brauzer havolasi: yaratilmaydi, hamma uchun bitta */
-  const [webPop, setWebPop] = React.useState(false)
-  const [webQr, setWebQr] = React.useState<string | null>(null)
-  async function openWeb() {
-    setWebPop(true); setWebQr(null)
-    try { setWebQr(await qrDataUrl(webLinkOf(), 560)) } catch {}
-  }
-
-  async function gen() {
-    if (busy) return
-    setBusy(true)
-    try {
-      const r = await fetch('/api/admin', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...a.h() },
-        body: JSON.stringify({ action: 'review_gen', count: Number(count) || 10, once }),
-      })
-      const j = await r.json().catch(() => null)
-      if (r.ok && j?.ok) {
-        haptic('success')
-        if (Array.isArray(j.codes) && j.codes.length) { setNewCodes(j.codes); setNewQrs({}) }
-        a.refresh()
-      } else { showToast(j?.error || t.aCustErr); haptic('error') }
-    } catch { showToast(t.aCustErr) }
-    setBusy(false)
-  }
-
-  React.useEffect(() => {
-    if (!newCodes?.length) return
-    let dead = false
-    ;(async () => {
-      const m: Record<string, string> = {}
-      for (const c of newCodes) {
-        try { m[c] = await qrDataUrl(botLinkOf(c)) } catch {}
-        if (dead) return
-      }
-      if (!dead) setNewQrs(m)
-    })()
-    return () => { dead = true }
-  }, [newCodes])
-
   async function openQr(code: string) {
     setQrFor(code); setQrUrl(null)
     try { setQrUrl(await qrDataUrl(botLinkOf(code), 560)) } catch {}
@@ -136,38 +98,34 @@ function Body() {
     if (d.length === 12 && d.startsWith('998')) return `+${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}`
     return d ? `+${d}` : ''
   }
+  const statLine = (c?: any) => (c ? `${t.aRevOpens}: ${c.total ?? 0} · ${t.aRevToday}: ${c.today ?? 0}` : '')
 
   const miniBtn = 'h-[42px] px-3 rounded-[14px] border text-[12px] font-extrabold whitespace-nowrap'
+  const accentStyle = { background: 'color-mix(in srgb, var(--btn) 14%, transparent)', borderColor: 'color-mix(in srgb, var(--btn) 50%, transparent)' } as React.CSSProperties
+
+  const permRow = (chip: string, label: string, link: string, kind: 'tg' | 'web') => (
+    <div className="border rounded-[18px] px-4 py-2.5" style={accentStyle}>
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[var(--btn)] border border-[var(--btn)] rounded-full px-2 py-0.5 shrink-0">{chip}</span>
+        <span className="flex-1 truncate text-[13px] font-extrabold text-[var(--ink)]">{label}</span>
+        <button onClick={async () => { if (await copyText(link)) { showToast(t.aRevCopied); haptic('success') } }} className="text-[11px] font-extrabold text-[var(--btn)] px-1.5 py-1 whitespace-nowrap">{t.aRevCopy}</button>
+        <button onClick={() => openLinkQr(kind)} className="text-[11px] font-extrabold text-[var(--btn)] px-1.5 py-1 whitespace-nowrap">{t.aRevQr}</button>
+      </div>
+      <div className="mt-0.5 text-[10.5px] font-bold text-[var(--mut3)]">{statLine(clicks[kind])}</div>
+    </div>
+  )
 
   return (
     <div className="pb-28">
       <AdminTopBar title={t.aTabR} />
       <div className="px-4 mt-4">
-        <div className="bg-[var(--panel)] border border-navy-line rounded-[20px] p-4">
-          <div className="grid grid-cols-[1fr_auto] gap-2.5 items-end">
-            <Field label={t.aRevCount}><input value={count} onChange={e => setCount(e.target.value.replace(/\D/g, ''))} inputMode="numeric" className={`${inputCls} text-center`} /></Field>
-            <button onClick={() => setOnce(v => !v)}
-              className={`h-[42px] px-3 rounded-[14px] border text-[12px] font-extrabold ${once ? 'bg-[var(--btn)] text-[var(--btn-ink)] border-transparent' : 'bg-transparent text-[var(--mut)] border-navy-line'}`}>
-              {t.aRevOnce}
-            </button>
-          </div>
-          <div className="mt-3"><Btn onClick={gen} disabled={busy || !Number(count)}>+ {t.aRevBot}</Btn></div>
-        </div>
-      </div>
-
-      <div className="px-4 mt-4">
         <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--mut)] px-1">{t.aRevLinks}</div>
         <div className="mt-2 space-y-2">
-          <div className="flex items-center gap-2 border rounded-[18px] px-4 h-[56px]" style={{ background: 'color-mix(in srgb, var(--btn) 14%, transparent)', borderColor: 'color-mix(in srgb, var(--btn) 50%, transparent)' }}>
-            <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[var(--btn)] border border-[var(--btn)] rounded-full px-2 py-0.5 shrink-0">WEB</span>
-            <span className="text-[13px] font-extrabold text-[var(--ink)] flex-1 truncate">{t.aRevWeb}</span>
-            <button onClick={async () => { if (await copyText(webLinkOf())) { showToast(t.aRevCopied); haptic('success') } }} className="text-[11px] font-extrabold text-[var(--btn)] px-1.5 py-1 whitespace-nowrap">{t.aRevCopy}</button>
-            <button onClick={openWeb} className="text-[11px] font-extrabold text-[var(--btn)] px-1.5 py-1 whitespace-nowrap">{t.aRevQr}</button>
-          </div>
-          {!a.ready && codes.length === 0 ? [0, 1, 2].map(i => <div key={i} className="h-[56px] rounded-[18px] bg-[var(--panel)] border border-navy-line animate-pulse" />) :
-            codes.length === 0 ? (
-              <div className="mt-3 text-center text-[14px] font-semibold text-[var(--mut)]">— {t.aRevNoCodes} —</div>
-            ) : codes.map(c => (
+          {permRow('TG', t.aRevBot, TG_LINK, 'tg')}
+          {permRow('WEB', t.aRevWeb, WEB_LINK, 'web')}
+          {codes.length > 0 && <div className="pt-2 text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-[var(--mut3)] px-1">{t.aRevLegacy}</div>}
+          {!a.ready && codes.length === 0 ? [0].map(i => <div key={i} className="h-[56px] rounded-[18px] bg-[var(--panel)] border border-navy-line animate-pulse" />) :
+            codes.map(c => (
               <div key={c.code} className="flex items-center gap-2 bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 h-[56px]">
                 <span className="font-mono font-bold text-[13.5px] text-[var(--ink)] flex-1 truncate">{c.code}</span>
                 {!!c.used_at && <span className="text-[10px] font-extrabold text-[var(--mut)] border border-navy-line rounded-full px-2 py-0.5">✓</span>}
@@ -203,47 +161,17 @@ function Body() {
         </div>
       </div>
 
-      {newCodes && newCodes.length > 0 && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center px-4 pb-6" onClick={() => setNewCodes(null)}>
-          <div className="bg-[var(--panel)] border border-navy-line rounded-[22px] p-5 w-full max-w-[440px] max-h-[84dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="text-center text-[16px] font-extrabold text-[var(--ink)]">{t.aRevNew}</div>
-            <div className="mt-3 space-y-3">
-              {newCodes.map(c => (
-                <div key={c} className="bg-[var(--bg)] border border-navy-line rounded-[18px] p-4">
-                  <div className="flex items-center gap-4">
-                    {newQrs[c]
-                      ? <img src={newQrs[c]} alt="QR" className="w-[152px] h-[152px] rounded-[14px] shrink-0" />
-                      : <div className="w-[152px] h-[152px] rounded-[14px] bg-[var(--soft)] animate-pulse shrink-0" />}
-                    <div className="flex-1 min-w-0">
-                      <div className="font-mono font-extrabold text-[15px] text-[var(--ink)] break-all">{c}</div>
-                      <div className="mt-2 flex flex-col gap-2 items-start">
-                        <button onClick={async () => { if (await copyText(botLinkOf(c))) { showToast(t.aRevCopied); haptic('success') } }}
-                          className="h-[44px] px-5 rounded-[14px] bg-[var(--btn)] text-[var(--btn-ink)] text-[13px] font-extrabold whitespace-nowrap">{t.aRevCopy}</button>
-                        <button onClick={() => { if (newQrs[c]) dl(c, newQrs[c]) }} disabled={!newQrs[c]}
-                          className="h-[44px] px-4 rounded-[14px] border border-navy-line text-[var(--mut)] text-[12.5px] font-extrabold whitespace-nowrap disabled:opacity-40">{t.aRevDownload}</button>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="mt-3 text-center text-[11px] font-semibold text-[var(--mut)] break-all select-text">{botLinkOf(c)}</div>
-                  <div className="mt-1 text-center text-[10.5px] font-semibold text-[var(--mut3)] break-all select-text">{t.aRevOther} {webLinkOf()}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {webPop && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center px-4 pb-6" onClick={() => setWebPop(false)}>
+      {popKind && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center px-4 pb-6" onClick={() => setPopKind(null)}>
           <div className="bg-[var(--panel)] border border-navy-line rounded-[22px] p-5 w-full max-w-[420px]" onClick={e => e.stopPropagation()}>
-            <div className="text-center text-[16px] font-extrabold text-[var(--ink)]">{t.aRevWeb}</div>
-            {webQr
-              ? <img src={webQr} alt="QR" className="mx-auto mt-4 w-[256px] h-[256px] rounded-[16px]" />
+            <div className="text-center text-[16px] font-extrabold text-[var(--ink)]">{popKind === 'tg' ? t.aRevBot : t.aRevWeb}</div>
+            {popQr
+              ? <img src={popQr} alt="QR" className="mx-auto mt-4 w-[256px] h-[256px] rounded-[16px]" />
               : <div className="mx-auto mt-4 w-[256px] h-[256px] rounded-[16px] bg-white/60 animate-pulse" />}
-            <div className="mt-3 text-center text-[12px] font-semibold text-[var(--mut)] break-all select-text">{webLinkOf()}</div>
+            <div className="mt-3 text-center text-[12px] font-semibold text-[var(--mut)] break-all select-text">{popKind === 'tg' ? TG_LINK : WEB_LINK}</div>
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <button onClick={async () => { if (await copyText(webLinkOf())) { showToast(t.aRevCopied); haptic('success') } }} className={`${miniBtn} bg-transparent text-[var(--mut)] border-navy-line`}>{t.aRevCopy}</button>
-              <button onClick={() => { if (webQr) dl('tekit-review', webQr) }} disabled={!webQr} className={`${miniBtn} bg-[var(--btn)] text-[var(--btn-ink)] border-transparent disabled:opacity-40`}>{t.aRevDownload}</button>
+              <button onClick={async () => { if (await copyText(popKind === 'tg' ? TG_LINK : WEB_LINK)) { showToast(t.aRevCopied); haptic('success') } }} className={`${miniBtn} bg-transparent text-[var(--mut)] border-navy-line`}>{t.aRevCopy}</button>
+              <button onClick={() => { if (popQr) dl(popKind === 'tg' ? 'tekit-review-telegram' : 'tekit-review', popQr) }} disabled={!popQr} className={`${miniBtn} bg-[var(--btn)] text-[var(--btn-ink)] border-transparent disabled:opacity-40`}>{t.aRevDownload}</button>
             </div>
           </div>
         </div>

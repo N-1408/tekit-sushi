@@ -26,6 +26,22 @@ import { lockPageScroll } from './lib/scrolllock'
 import { TGA, hasNativeBack } from './lib/tg'
 import { LoadingScreen, OfflineBanner } from './components/status'
 
+/* /review_telegram: doimiy Telegram sharh havolasi. VPSda server 302 beradi;
+   Vercel/tekit.uzda shu SPA yo'naltirishi ishlaydi. Ochildi hisobi yoziladi. */
+function TgReviewRedirect() {
+  const { t } = useStore()
+  React.useEffect(() => {
+    try { fetch('/api/me?type=review-click&kind=tg', { method: 'POST', keepalive: true } as RequestInit) } catch {}
+    const tm = setTimeout(() => { window.location.replace('https://t.me/tekitsushi_bot?start=review') }, 300)
+    return () => clearTimeout(tm)
+  }, [])
+  return (
+    <div className="min-h-[100dvh] bg-[var(--bg)] flex items-center justify-center">
+      <p className="text-[14px] font-bold text-[var(--mut)]">{t.aRevGo}</p>
+    </div>
+  )
+}
+
 /* Desktop savat yon paneli (lg+): FloatingCart ochadi. Yopish: overlay,
    Escape yoki Telegramning native BackButton tugmasi (tarixga qaytmaydi). */
 function CartDrawer() {
@@ -250,6 +266,7 @@ export default function App() {
         <Route path="/admin/promos" element={<AdminShell><AdminPromos /></AdminShell>} />
         <Route path="/admin/reviews" element={<AdminShell><AdminReviews /></AdminShell>} />
         <Route path="/review" element={<Review />} />
+        <Route path="/review_telegram" element={<TgReviewRedirect />} />
       </Routes>
       </div>
       {!isAdmin && booting && <LoadingScreen />}

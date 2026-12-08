@@ -15,6 +15,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { recordReviewClick } from '../api/_reviews.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const apiDir = path.join(__dirname, '..', 'api');
@@ -80,6 +81,12 @@ app.all('/api/:name', (req, res) => {
   if (!handlers[name]) return res.status(404).json({ ok: false, error: 'not found' });
   req.url = req.originalUrl; // webhook.js 'type=delivery' ni req.url dan o'qiydi
   return call(name, req, res);
+});
+
+// Doimiy Telegram sharh havolasi: QR qutilarga chop etiladi, hech qachon o'zgarmaydi
+app.get('/review_telegram', async (req, res) => {
+  try { await recordReviewClick('tg') } catch {}
+  res.redirect(302, 'https://t.me/tekitsushi_bot?start=review');
 });
 
 // qurilgan frontend: vercel.json bilan bir xil kesh sarlavhalari

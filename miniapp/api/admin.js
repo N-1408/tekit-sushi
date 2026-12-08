@@ -272,6 +272,7 @@ export default async (req, res) => {
           P.query(`SELECT value FROM settings WHERE key = 'iiko_last_sync'`),
           P.query(`SELECT r.id, r.code, r.tg_id, r.name, r.rating, r.text, r.created_at, COALESCE(NULLIF(r.phone, ''), b.phone) AS phone FROM reviews r LEFT JOIN bot_users b ON b.tg_id::text = r.tg_id::text ORDER BY r.id DESC LIMIT 200`),
           P.query(`SELECT code, once, created_at, used_at FROM review_codes ORDER BY created_at DESC LIMIT 200`),
+          P.query(`SELECT kind, COUNT(*)::int AS total, COUNT(*) FILTER (WHERE created_at > now() - interval '24 hours')::int AS today FROM review_clicks GROUP BY kind`),
         ]);
         return res.status(200).json({
           ok: true,
@@ -282,6 +283,7 @@ export default async (req, res) => {
           promos: promosR.rows,
           reviews: revR.rows,
           review_codes: revCR.rows,
+          clicks: clickR.rows.reduce((m, r) => ((m[r.kind] = { total: r.total, today: r.today }), m), {}),
           risk: Object.fromEntries(riskR.rows.map(r => [r.phone, r.cancels])),
           iikoLastSync: (() => { try { return JSON.parse(syncR.rows[0]?.value || 'null'); } catch { return null; } })(),
         });

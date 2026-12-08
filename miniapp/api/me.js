@@ -13,7 +13,7 @@ import {
   normPhone, custEnabled, makeCustToken, readCust, custCookieHeader, custClearHeader,
   otpHash, genOtp, ensureCustomerTables,
 } from './_customer.js';
-import { ensureReviewTables } from './_reviews.js';
+import { ensureReviewTables, recordReviewClick } from './_reviews.js';
 
 const CODE_TTL = 3 * 60;        // kod 3 daqiqa yashaydi
 const RESEND_COOLDOWN = 60;     // qayta yuborish oralig'i, sekund
@@ -40,6 +40,15 @@ async function handleReviewCode(req, res) {
     console.error('review-code', e?.message);
     return res.status(500).json({ ok: false, error: 'server' });
   }
+}
+
+async function handleReviewClick(req, res) {
+  /* Havola ochildi: doimiy TG/WEB havolalar uchun hisob */
+  const q = req.query || {};
+  const kind = String(q.kind || '') === 'tg' ? 'tg' : 'web';
+  if (!(await rateLimit(req, `rev-click:${ipOf(req) || 'anon'}`, 60, 3600e3))) return res.status(429).json({ ok: false, error: 'too_many' });
+  const ok = await recordReviewClick(kind);
+  return res.status(200).json({ ok: !!ok });
 }
 
 async function handleReviewSubmit(req, res) {
@@ -255,6 +264,7 @@ export default async (req, res) => {
   if (t === 'addresses') return handleAddresses(req, res);
   if (t === 'review-code') return handleReviewCode(req, res);
   if (t === 'review-submit') return handleReviewSubmit(req, res);
+  if (t === 'review-click') return handleReviewClick(req, res);
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ ok: false });
   const u = tgUserFrom(req);
   if (!u) return res.status(401).json({ ok: false });

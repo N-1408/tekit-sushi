@@ -23,11 +23,24 @@ export async function ensureReviewTables() {
       text text,
       created_at timestamptz NOT NULL DEFAULT now()
     )`);
+    await p.query(`CREATE TABLE IF NOT EXISTS review_clicks (
+      kind text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`);
     await p.query(`ALTER TABLE reviews ADD COLUMN IF NOT EXISTS phone TEXT`);
     await p.query(`ALTER TABLE reviews ALTER COLUMN code DROP NOT NULL`);
     ok = true;
   } catch (e) { console.error('review_tables', e?.message); }
   return ok;
+}
+
+/* Havola ochildi hisobi: kind = 'web' | 'tg' */
+export async function recordReviewClick(kind) {
+  const p = getPool(); if (!p) return false;
+  if (!(await ensureReviewTables())) return false;
+  if (kind !== 'web' && kind !== 'tg') return false;
+  await p.query('INSERT INTO review_clicks (kind) VALUES ($1)', [kind]);
+  return true;
 }
 
 /* O'qishga qulay alfavit (0/O, 1/I yo'q) */
