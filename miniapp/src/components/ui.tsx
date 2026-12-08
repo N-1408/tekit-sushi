@@ -1950,7 +1950,7 @@ export function FloatingCart() {
   const beat = useCartBeat()
   const isWide = useIsWide()
   /* Profil sahifasida suzuvchi tugmalar ortiqcha */
-  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout') || loc.pathname.startsWith('/profile')) return null
+  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout') || loc.pathname.startsWith('/profile') || loc.pathname.startsWith('/orders')) return null
   return (
     <button onClick={() => { haptic(); if (isWide) { setOrdersPanelOpen(false); setProfilePanelOpen(false); setCartPanelOpen(true) } else nav('/cart') }} aria-label="cart"
       className={`floating-quick relative shrink-0 tk-float-cart cursor-pointer ${isWide ? 'flex items-center h-[var(--float-size)] px-5 gap-2 rounded-full' : 'grid place-items-center w-[var(--float-size)] h-[var(--float-size)] rounded-[18px]'}`}>
@@ -1999,7 +1999,7 @@ export function GiftProgress() {
   const loc = useLocation()
   /* Savat/checkout paneli ochiqligida tugma panel ortida qoladi va bosilmaydi — yashiramiz */
   const panelOpen = useCartPanelOpen()
-  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout') || loc.pathname.startsWith('/profile') || panelOpen) return null
+  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout') || loc.pathname.startsWith('/profile') || loc.pathname.startsWith('/orders') || panelOpen) return null
   const threshold = deliveryCfg?.threshold || 200000
   const left = Math.max(0, threshold - cartSum)
   const pct = Math.min(1, cartSum / threshold)

@@ -21,6 +21,10 @@ const ROW_ICON: Record<string, React.ReactNode> = {
 export default function Profile({ variant = 'page', onHistory }: { variant?: 'page' | 'panel'; onHistory?: () => void }) {
   const { t, lang, setLang, myOrders, favs, role, user, openOb, ff, cust, setCust, saveUser, showToast, coins } = useStore()
   const kindLabel = (k: string) => (t as any)['coinsKind_' + k] || k
+  /* Coin progressi: 20 000 coin chegarasiga (bepul yetkazib berish progressi uslubida) */
+  const pct = coins ? Math.min(1, Math.max(0, coins.balance) / 20000) : 0
+  /* Keyingi buyurtmada qancha coin yig'iladi: oxirgi buyurtma summasining 1,5% */
+  const est = myOrders.length && myOrders[0].sum > 0 ? Math.round(myOrders[0].sum * 0.015) : 0
   const nav = useNavigate()
   const [sheet, setSheet] = React.useState<null | 'branches' | 'contacts' | 'delivery' | 'about'>(null)
   const [mapFor, setMapFor] = React.useState<Branch | null>(null)
@@ -115,23 +119,32 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
             {user ? t.obEdit : t.obReg}
           </button>
         </div>
-        {/* Coinlar: har bajarilgan buyurtmadan 1,5% yig'iladi (1 coin = 1 so'm),
-            balans 20 000 dan oshsa buyurtmada ishlatiladi. */}
-        {coins && (coins.balance > 0 || coins.history.length > 0) && (
-          <div className="bg-navy-soft rounded-[18px] px-4 py-3.5 mb-2.5">
+        {/* Coinlarim: har bajarilgan buyurtmadan 1,5% coin qaytadi (1 coin = 1 so'm).
+            Balans 20 000 coin dan oshsa buyurtmada ishlatiladi. Modul doim ko'rinadi,
+            bepul yetkazib berish progressi uslubidagi to'plash progressi bilan. */}
+        {coins && (
+          <div className="bg-navy-soft border border-navy/20 rounded-[18px] px-4 py-3.5 mb-2.5">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-[11.5px] font-bold text-[var(--mut2)] uppercase tracking-wide">{t.coins}</div>
+                <div className="text-[11.5px] font-bold text-[var(--mut2)] uppercase tracking-wide">{t.coinsTitle}</div>
                 <div className="text-[20px] font-extrabold leading-tight">{fmt(coins.balance)} <span className="text-[13px] font-bold text-[var(--mut2)]">coin</span></div>
               </div>
               <div className="w-9 h-9 rounded-full bg-navy text-white grid place-items-center" aria-hidden>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6.5v11M9 9c0-1.4 1.3-2.5 3-2.5s3 1.1 3 2.5c0 2.7-6 1.8-6 4.5 0 1.4 1.3 2.5 3 2.5s3-1.1 3-2.5"/></svg>
               </div>
             </div>
-            <div className="mt-1.5 text-[12px] font-semibold text-[var(--mut2)]">{coins.can_spend ? t.coinsHint : `${t.coinsLockedHint} · ${t.coinsBalanceLabel}: ${fmt(coins.balance)} coin`}</div>
+            {/* 20 000 coin chegarasiga progress */}
+            <div className="mt-3 h-2 rounded-full bg-navy-line overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)}>
+              <div className="h-full rounded-full bg-[var(--btn)] transition-[width] duration-500" style={{ width: `${Math.round(pct * 100)}%` }} />
+            </div>
+            <div className="mt-1.5 text-[12px] font-bold text-[var(--ink2)]">
+              {coins.can_spend ? t.coinsReady : t.coinsLeftToUse.replace('{n}', fmt(Math.max(0, 20000 - coins.balance)))}
+            </div>
+            <div className="mt-0.5 text-[12px] font-semibold text-[var(--mut2)]">{t.coinsHint}</div>
+            {est > 0 && <div className="mt-0.5 text-[12px] font-bold text-emerald-600">{t.coinsNext.replace('{n}', fmt(est))}</div>}
             {coins.history.length > 0 && (
               <div className="mt-3 space-y-2 border-t border-navy-line pt-2.5">
-                {coins.history.slice(0, 4).map((h, i) => (
+                {coins.history.slice(0, 3).map((h, i) => (
                   <div key={i} className="flex items-center justify-between text-[12.5px]">
                     <span className="font-semibold text-[var(--mut2)]">
                       {h.order_id ? `#${h.order_id} · ` : ''}{kindLabel(h.kind)}
@@ -143,36 +156,6 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
             )}
           </div>
         )}
-        {/* Tungi rejim va til: bitta ixcham qatorda */}
-        <div className="mt-2.5 bg-[var(--panel)] border border-navy-line rounded-[18px] px-3 py-2.5 flex items-center gap-2">
-          <div className="flex items-center gap-2.5 flex-1 min-w-0">
-            <ThemeToggle />
-            <span className="text-[13px] font-bold text-[var(--ink2)] leading-tight min-w-0">{t.themeShort}</span>
-          </div>
-          <div className="w-px h-7 bg-navy-line shrink-0" aria-hidden="true" />
-          <div className="flex gap-1 bg-[var(--soft)] rounded-xl p-0.5 shrink-0">
-            {LANGS.map(l => (
-              <button key={l} onClick={() => { if (l !== lang) { setLang(l); haptic('light') } }}
-                className={`press px-2 py-1.5 rounded-[10px] text-[11px] font-extrabold flex items-center gap-1 transition-colors ${l === lang ? 'bg-navy text-white shadow-sm' : 'text-[var(--mut2)]'}`}>
-                <FlagOf l={l} s={13} />{l.toUpperCase()}
-              </button>
-            ))}
-          </div>
-        </div>
-        {user?.addr ? (
-          <div className="mt-2.5 bg-[var(--panel)] border border-navy-line rounded-[18px]">
-            <button onClick={() => setAddrOpen(true)}
-              className="w-full flex items-center gap-3 px-3.5 py-3.5 text-left active:bg-navy-soft transition-colors cursor-pointer">
-              <span className="w-10 h-10 rounded-xl bg-[var(--acc-soft15)] text-[var(--acc)] grid place-items-center shrink-0"><IcPin s={18} /></span>
-              <span className="flex-1 min-w-0">
-                <span className="text-[11.5px] font-extrabold uppercase tracking-wide text-[var(--mut2)] block">{t.pAddress}</span>
-                <span className="text-[14px] font-bold mt-0.5 block leading-snug break-words">{user.addr}</span>
-              </span>
-              <span style={{ color: 'var(--ink3)', display: 'grid' }} className="shrink-0"><IcChevR s={16} /></span>
-            </button>
-          </div>
-        ) : null}
-
         <button onClick={() => { haptic('light'); if (panel && onHistory) onHistory(); else setHistOpen(true) }}
           className="mt-4 w-full bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 py-3.5 flex items-center gap-3.5 active:bg-navy-soft transition-colors"
         >

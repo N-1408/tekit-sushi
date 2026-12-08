@@ -89,6 +89,14 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
   const arc = myOrders.filter(o => ARCHIVE.includes(o.status))
   const [view, setView] = React.useState<'active' | 'archive'>('active')
   const [rateFor, setRateFor] = React.useState<MyOrder | null>(null)
+  const manual = React.useRef(false)
+  /* Faollar bo'sh, arxivda buyurtma bor bo'lsa: foydalanuvchi hali tanlamagan
+     bo'lsa arxivni ko'rsatamiz (bo'sh ekranda qoldirmaymiz). */
+  React.useEffect(() => {
+    if (manual.current || !ordersLoaded) return
+    const hasActive = myOrders.some(o => ACTIVE.includes(o.status))
+    if (!hasActive && myOrders.some(o => ARCHIVE.includes(o.status))) setView('archive')
+  }, [ordersLoaded, myOrders])
 
   const ActiveCard = ({ o }: { o: MyOrder }) => {
     const shown = o.items.slice(0, 3)
@@ -187,19 +195,20 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
   )
 
   return (
-    <div className={panel ? 'pb-4' : 'pb-[calc(160px+var(--sab))] lg:pb-28'}>
+    <div className={panel ? 'pb-4' : 'bg-[var(--bg)] pb-[calc(160px+var(--sab))] lg:pb-28'} style={panel ? undefined : { minHeight: '100dvh' }}>
       {!panel && <TopBar title={t.tabOrders} />}
-      {/* Savat uslubidagi sarlavha qatori: chapda son, o'ngda Faol/Arxiv almashinuvi */}
-      <div className="flex items-center justify-between px-4 mt-1">
-        <span className="text-[13.5px] font-bold text-[var(--mut)]">
-          {view === 'active' ? t.ordActiveN.replace('{n}', String(act.length)) : t.ordArchiveN.replace('{n}', String(arc.length))}
-        </span>
-        <button
-          onClick={() => { haptic(); setView(v => (v === 'active' ? 'archive' : 'active')) }}
-          className="press text-[13.5px] font-extrabold text-[var(--acc)] transition-opacity"
-        >
-          {view === 'active' ? t.archive : t.active}
-        </button>
+      {/* Faol/Arxiv: markazda segmentli almashtirgich (Telegram-native uslub) */}
+      <div className="flex justify-center px-4 mt-2.5">
+        <div className="bg-[var(--soft)] rounded-full p-1 flex" role="tablist" aria-label={t.tabOrders}>
+          {(['active', 'archive'] as const).map(v => (
+            <button key={v} role="tab" aria-selected={view === v}
+              onClick={() => { manual.current = true; if (view !== v) { haptic(); setView(v) } }}
+              className={`press px-5 py-2 rounded-full text-[13px] font-extrabold transition-colors ${view === v ? 'bg-navy text-white shadow-sm' : 'text-[var(--mut2)]'}`}>
+              {v === 'active' ? t.active : t.archive}
+              <span className="ml-1.5 tabular-nums opacity-70">{v === 'active' ? act.length : arc.length}</span>
+            </button>
+          ))}
+        </div>
       </div>
       {!ordersLoaded ? (
         <div className="px-4 mt-4 space-y-2.5" aria-hidden="true">

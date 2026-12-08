@@ -14,7 +14,7 @@ export default function History({ variant = 'page', onBack }: { variant?: 'page'
   const arc = myOrders.filter((o: MyOrder) => ['done', 'cancelled'].includes(o.status))
 
   return (
-    <div className={panel ? '' : 'pb-[calc(160px+var(--sab))] lg:pb-28'}>
+    <div className={panel ? '' : 'bg-[var(--bg)] pb-[calc(160px+var(--sab))] lg:pb-28'} style={panel ? undefined : { minHeight: '100dvh' }}>
       {!panel && <TopBar title={t.historyTitle} />}
       {!ordersLoaded ? (
         <div className="px-4 mt-4 space-y-2.5" aria-hidden="true">
