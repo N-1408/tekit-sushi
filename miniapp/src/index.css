@@ -457,6 +457,10 @@ html[data-theme='dark'] .a-bad-text { color: #f87171; }
   --line:#262A30; --line2:#2F333A;
 }
 
+/* Admin: sahifa qisqa bo'lsa ham html fonidagi brend ko'k ko'rinib qolmasin —
+   konteyner to'liq balandlikda o'z foni bilan bo'yaladi. */
+.tk-admin { min-height: 100dvh; background: var(--bg); }
+
 /* admin panel: 6 ta tab bilan bir xil pill indikator */
 .tk-tab-pill-6 .tk-tab-ind { width: calc((100% - 14px) / 6); }
 .tk-tab-pill-7 .tk-tab-ind { width: calc((100% - 14px) / 7); }
