@@ -49,18 +49,22 @@ async function handleReviewSubmit(req, res) {
   const code = String(b.code || '').trim().slice(0, 32);
   const rating = Math.round(Number(b.rating));
   const text = String(b.text || '').trim().slice(0, 800) || null;
-  if (!REV_RE.test(code)) return res.status(400).json({ ok: false, error: 'bad_code' });
+  const wname = String(b.name || '').trim().slice(0, 60) || null;
+  const wphone = String(b.phone || '').replace(/\D/g, '').slice(0, 15) || null;
+  if (code && !REV_RE.test(code)) return res.status(400).json({ ok: false, error: 'bad_code' });
   if (!(rating >= 1 && rating <= 5)) return res.status(400).json({ ok: false, error: 'bad_rating' });
   if (!(await rateLimit(req, `rev-sub:${u?.id || ipOf(req) || 'anon'}`, 10, 3600e3))) return res.status(429).json({ ok: false, error: 'too_many' });
   const p = getPool(); if (!p) return res.status(503).json({ ok: false, error: 'db_unavailable' });
   if (!(await ensureReviewTables())) return res.status(503).json({ ok: false, error: 'db_unavailable' });
   try {
-    const row = (await p.query('SELECT once, used_at FROM review_codes WHERE code = $1', [code])).rows[0];
-    if (!row) return res.status(400).json({ ok: false, error: 'bad_code' });
-    if (row.once && row.used_at) return res.status(400).json({ ok: false, error: 'code_used' });
-    if (row.once) await p.query('UPDATE review_codes SET used_at = now() WHERE code = $1 AND used_at IS NULL', [code]);
-    await p.query('INSERT INTO reviews (code, tg_id, name, rating, text) VALUES ($1,$2,$3,$4,$5)',
-      [code, u?.id ?? null, u?.first_name || null, rating, text]);
+    if (code) {
+      const row = (await p.query('SELECT once, used_at FROM review_codes WHERE code = $1', [code])).rows[0];
+      if (!row) return res.status(400).json({ ok: false, error: 'bad_code' });
+      if (row.once && row.used_at) return res.status(400).json({ ok: false, error: 'code_used' });
+      if (row.once) await p.query('UPDATE review_codes SET used_at = now() WHERE code = $1 AND used_at IS NULL', [code]);
+    }
+    await p.query('INSERT INTO reviews (code, tg_id, name, rating, text, phone) VALUES ($1,$2,$3,$4,$5,$6)',
+      [code || null, u?.id ?? null, wname || u?.first_name || null, rating, text, wphone]);
     return res.status(200).json({ ok: true });
   } catch (e) {
     console.error('review-submit', e?.message);

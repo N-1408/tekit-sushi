@@ -23,6 +23,8 @@ export async function ensureReviewTables() {
       text text,
       created_at timestamptz NOT NULL DEFAULT now()
     )`);
+    await p.query(`ALTER TABLE reviews ADD COLUMN IF NOT EXISTS phone TEXT`);
+    await p.query(`ALTER TABLE reviews ALTER COLUMN code DROP NOT NULL`);
     ok = true;
   } catch (e) { console.error('review_tables', e?.message); }
   return ok;

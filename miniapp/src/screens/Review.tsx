@@ -1,29 +1,36 @@
 import React from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../lib/store'
-import { checkReviewCode, submitReview } from '../lib/api'
+import { submitReview } from '../lib/api'
 import { haptic } from '../lib/tg'
 
-/* QR sharh ekrani: /review?code=rev_XXXXXX
-   QR paketga chop etiladi: skanerlaydi → bot /start rev_... → shu ekran. */
+/* QR sharh ekrani: /review?code=rev_XXXXXX yoki universal /review (kodsiz, brauzer).
+   Kodli havola bot orqali keladi va kod bo'yicha tekshiriladi;
+   kodsiz brauzer havolasi hamma uchun bitta, ijtimoiy tarmoq/chop etilgan QR uchun. */
 export default function Review() {
   const { t, showToast } = useStore()
   const [sp] = useSearchParams()
   const nav = useNavigate()
   const code = (sp.get('code') || '').trim()
+  const isTg = !!(window as any).Telegram?.WebApp?.initData
   const [state, setState] = React.useState<'load' | 'form' | 'used' | 'bad' | 'done'>('load')
   const [rating, setRating] = React.useState(0)
   const [text, setText] = React.useState('')
+  const [name, setName] = React.useState('')
+  const [phone, setPhone] = React.useState('')
   const [busy, setBusy] = React.useState(false)
 
   React.useEffect(() => {
     let live = true
     ;(async () => {
+      /* Kod yo'q: universal brauzer havolasi — tekshiruvsiz forma */
+      if (!code) { if (live) setState('form'); return }
       if (!/^rev_[A-Za-z0-9]{4,16}$/.test(code)) { if (live) setState('bad'); return }
       try {
-        const j = await checkReviewCode(code)
+        const r = await fetch(`/api/me?type=review-code&code=${encodeURIComponent(code)}`)
+        const j = await r.json().catch(() => null)
         if (!live) return
-        setState(j.found ? ((j.used && j.once) ? 'used' : 'form') : 'bad')
+        setState(j?.found ? ((j.used && j.once) ? 'used' : 'form') : 'bad')
       } catch { if (live) setState('bad') }
     })()
     return () => { live = false }
@@ -33,17 +40,23 @@ export default function Review() {
     if (busy || rating < 1) return
     setBusy(true)
     try {
-      const j = await submitReview(code, rating, text.trim())
-      if (j.ok) { haptic('success'); setState('done') }
+      const r = await fetch('/api/me?type=review-submit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'review-submit', code: code || undefined, rating, text: text.trim(), name: name.trim(), phone: phone.replace(/\D/g, '') }),
+      })
+      const j = await r.json().catch(() => null)
+      if (r.ok && j?.ok) { haptic('success'); setState('done') }
       else {
         haptic('error')
-        if (j.error === 'code_used') setState('used')
-        else if (j.error === 'bad_code') setState('bad')
+        if (j?.error === 'code_used') setState('used')
+        else if (j?.error === 'bad_code') setState('bad')
         else showToast(t.orderFail)
       }
     } catch { showToast(t.orderFail) }
     setBusy(false)
   }
+
+  const inp = 'w-full h-[48px] rounded-[16px] bg-[var(--bg)] border border-navy-line px-3.5 text-[14px] font-semibold text-[var(--ink)] outline-none focus:border-[var(--btn)] placeholder:text-[var(--mut3)]'
 
   return (
     <div className="min-h-[100dvh] bg-[var(--bg)] flex flex-col pt-[env(safe-area-inset-top)] pb-[calc(env(safe-area-inset-bottom)+10px)]">
@@ -76,8 +89,14 @@ export default function Review() {
                 </button>
               ))}
             </div>
+            {!isTg && (
+              <div className="mt-3 grid grid-cols-[1fr_1.2fr] gap-2">
+                <input value={name} onChange={e => setName(e.target.value.slice(0, 60))} placeholder={t.revNamePh} className={inp} />
+                <input value={phone} onChange={e => setPhone(e.target.value.replace(/[^\d+ ]/g, ''))} inputMode="tel" placeholder={t.revPhonePh} className={inp} />
+              </div>
+            )}
             <textarea value={text} onChange={e => setText(e.target.value.slice(0, 800))} placeholder={t.revTextPh}
-              className="mt-4 w-full min-h-[110px] rounded-[16px] bg-[var(--bg)] border border-navy-line p-3.5 text-[14px] font-semibold text-[var(--ink)] outline-none focus:border-[var(--btn)] placeholder:text-[var(--mut3)]" />
+              className="mt-3 w-full min-h-[110px] rounded-[16px] bg-[var(--bg)] border border-navy-line p-3.5 text-[14px] font-semibold text-[var(--ink)] outline-none focus:border-[var(--btn)] placeholder:text-[var(--mut3)]" />
             <button onClick={send} disabled={busy || rating < 1}
               className="mt-3 w-full h-[52px] rounded-[16px] bg-[var(--btn)] text-[var(--btn-ink)] text-[15px] font-extrabold disabled:opacity-40 active:scale-[0.99]">
               {t.revSend}

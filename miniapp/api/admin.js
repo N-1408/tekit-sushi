@@ -270,7 +270,7 @@ export default async (req, res) => {
           P.query(`SELECT code, percent, active FROM promos ORDER BY code`),
           P.query(`SELECT phone, count(*)::int AS cancels FROM orders WHERE status = 'cancelled' GROUP BY phone`),
           P.query(`SELECT value FROM settings WHERE key = 'iiko_last_sync'`),
-          P.query(`SELECT r.id, r.code, r.tg_id, r.name, r.rating, r.text, r.created_at, b.phone AS phone FROM reviews r LEFT JOIN bot_users b ON b.tg_id::text = r.tg_id::text ORDER BY r.id DESC LIMIT 200`),
+          P.query(`SELECT r.id, r.code, r.tg_id, r.name, r.rating, r.text, r.created_at, COALESCE(NULLIF(r.phone, ''), b.phone) AS phone FROM reviews r LEFT JOIN bot_users b ON b.tg_id::text = r.tg_id::text ORDER BY r.id DESC LIMIT 200`),
           P.query(`SELECT code, once, created_at, used_at FROM review_codes ORDER BY created_at DESC LIMIT 200`),
         ]);
         return res.status(200).json({
