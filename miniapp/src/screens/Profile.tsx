@@ -6,9 +6,8 @@ import { custLogout } from '../lib/api'
 import { TGA, haptic } from '../lib/tg'
 import { fmt } from '../lib/money'
 import { MapLinksModal } from '../components/Fulfillment'
-import { TopBar, IcPin, Sheet, IcClock, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ThemeToggle, FlagOf } from '../components/ui'
+import { TopBar, IcPin, Sheet, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ThemeToggle, FlagOf } from '../components/ui'
 import { LANGS } from '../lib/i18n'
-import History from './History'
 import MapPicker from '../components/MapPicker'
 
 const ROW_ICON: Record<string, React.ReactNode> = {
@@ -18,8 +17,8 @@ const ROW_ICON: Record<string, React.ReactNode> = {
   about: <IcInfo s={21} />,
 }
 
-export default function Profile({ variant = 'page', onHistory }: { variant?: 'page' | 'panel'; onHistory?: () => void }) {
-  const { t, lang, setLang, myOrders, favs, role, user, openOb, ff, cust, setCust, saveUser, showToast, coins } = useStore()
+export default function Profile({ variant = 'page' }: { variant?: 'page' | 'panel' }) {
+  const { t, lang, setLang, role, user, openOb, ff, cust, setCust, saveUser, showToast, coins } = useStore()
   const kindLabel = (k: string) => (t as any)['coinsKind_' + k] || k
   /* Coin progressi: 20 000 coin chegarasiga (bepul yetkazib berish progressi uslubida) */
   const pct = coins ? Math.min(1, Math.max(0, coins.balance) / 20000) : 0
@@ -97,8 +96,6 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
   const [otpOpen, setOtpOpen] = React.useState(false)
   /* Yetkazib berish manzili qatorini bosganda xarita ochiladi */
   const [addrOpen, setAddrOpen] = React.useState(false)
-  /* Tarix alohida sahifa emas: profilning o'zida modul sifatida ochiladi */
-  const [histOpen, setHistOpen] = React.useState(false)
   const inTg = !!(TGA as any)?.initData
   const titles: Record<string, string> = { branches: t.pBranches, contacts: t.pContacts, delivery: t.pDeliveryPay, about: t.pAbout }
 
@@ -128,7 +125,7 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
                 <div className="text-[20px] font-extrabold leading-tight">{fmt(coins.balance)} <span className="text-[13px] font-bold text-[var(--mut2)]">coin</span></div>
               </div>
               <div className="w-9 h-9 rounded-full bg-navy text-white grid place-items-center" aria-hidden>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.75" opacity=".7"/><polygon fill="currentColor" stroke="none" points="12,8.8 12.82,10.87 15.04,11.01 13.33,12.43 13.88,14.59 12,13.4 10.12,14.59 10.67,12.43 8.96,11.01 11.18,10.87"/></svg>
               </div>
             </div>
             {/* 20 000 coin chegarasiga progress: faqat balans yetmasa mazmunli */}
@@ -153,16 +150,6 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
             )}
           </div>
         )}
-        <button onClick={() => { haptic('light'); if (panel && onHistory) onHistory(); else setHistOpen(true) }}
-          className="mt-4 w-full bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 py-3.5 flex items-center gap-3.5 active:bg-navy-soft transition-colors"
-        >
-          <span className="text-[var(--mut2)]">
-            <IcClock s={21} />
-          </span>
-          <span className="text-[14.5px] font-bold flex-1 text-left">{t.historyTitle}</span>
-          <span style={{ color: "var(--ink3)", display: "grid" }}><IcChevR s={16} /></span>
-        </button>
-
         <div className="mt-2.5 bg-[var(--panel)] border border-navy-line rounded-[18px] overflow-hidden">
           {rows.map((r, i) => (
             <React.Fragment key={r.id}>
@@ -198,27 +185,16 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
           </button>
         )}
 
-                <div className="mt-3 bg-[var(--panel)] border border-navy-line rounded-[18px] p-4 space-y-2.5">
-          {[
-            { k: t.tabOrders, v: String(myOrders.length) },
-            { k: t.favTitle, v: String(favs.length) },
-          ].map(r => (
-            <div key={r.k} className="flex justify-between text-[13.5px] font-semibold">
-              <span className="text-[var(--mut2)]">{r.k}</span><span className="font-extrabold">{r.v}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-3 text-center text-[11px] font-medium text-[var(--mut2)]">
-          Tekit Sushi · v1.0
+        <div className="mt-4 flex justify-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-navy-line bg-[var(--panel)] px-3.5 py-1.5 text-[11.5px] font-bold tracking-wide text-[var(--mut2)]">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 2c2.9 0 5.4 1 7.2 2.9C21 6.8 22 9.2 22 12s-1 5.2-2.8 7.1C17.4 21 14.9 22 12 22s-5.4-1-7.2-2.9C3 17.2 2 14.8 2 12s1-5.2 2.8-7.1C6.6 3 9.1 2 12 2Zm0 4.6c-1.5 0-2.8.5-3.8 1.5s-1.5 2.3-1.5 3.9.5 2.9 1.5 3.9 2.3 1.5 3.8 1.5 2.8-.5 3.8-1.5 1.5-2.3 1.5-3.9-.5-2.9-1.5-3.9S13.5 6.6 12 6.6Z"/></svg>
+            Tekit Sushi · V 1.2.5
+          </span>
         </div>
       </div>
 
       <Sheet open={!!sheet} onClose={() => setSheet(null)} title={sheet ? titles[sheet] : ''}>
         {sheetBody()}
-      </Sheet>
-      <Sheet open={histOpen} onClose={() => setHistOpen(false)} title={t.historyTitle}>
-        <History variant="panel" />
       </Sheet>
       <MapLinksModal branch={mapFor} onClose={() => setMapFor(null)} />
 

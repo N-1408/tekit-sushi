@@ -1,5 +1,6 @@
 {
   "name": "tekit-sushi-miniapp",
+  "version": "1.2.5",
   "private": true,
   "scripts": {
     "dev": "vite",

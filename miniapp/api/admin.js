@@ -8,7 +8,7 @@ import { handleIikoStatus } from './_iiko-status.js';
 import { handleBotWebhook } from './_bot-webhook.js';
 import { ensureReviewTables, genReviewCodes } from './_reviews.js';
 import { syncMenu } from './_iiko.js';
-import { ensureCoinsSchema, onOrderDone, onOrderCancelled } from './_coins.js';
+import { ensureCoinsSchema, onOrderDone, onOrderCancelled, earnOrderCoins } from './_coins.js';
 const pwLoginEnabled = () => String(process.env.ADMIN_PASSWORD_LOGIN || '0').trim() !== '0';
 
 async function check(req, res) {
@@ -491,10 +491,13 @@ export default async (req, res) => {
           };
           if (u?.tg_user_id && msgs[st]) void notifyUser(u.tg_user_id, msgs[st]).catch(() => {});
         } catch (ne) { console.error('notify', ne?.message); }
-        // Coinlar va fikr-mulohaza: done — coin yig'ish + baholash so'rovi,
-        // cancelled — ishlatilgan coinlarni qaytarish (har biri bir marta bajariladi).
+        // Coinlar va fikr-mulohaza: coinlar buyurtma TASDIQLANGANDA qo'shiladi
+        // ('confirmed'/'delivering'), done — baholash so'rovi; cancelled —
+        // ishlatilgan coinlar qaytariladi, yig'ilganlari yechiladi
+        // (har biri bir marta bajariladi).
         try {
           if (st === 'done') void onOrderDone(P, id);
+          if (st === 'confirmed' || st === 'delivering') void earnOrderCoins(P, id);
           if (st === 'cancelled') void onOrderCancelled(P, id);
         } catch (ce) { console.error('order lifecycle', ce?.message); }
         return res.status(200).json({ ok: true, order: r.rows[0] });
