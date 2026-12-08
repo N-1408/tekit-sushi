@@ -46,6 +46,12 @@ export function isTelegramDesktop(): boolean {
 export function setTgHeaderColor(c: string) {
   if (!tgVersionAtLeast(6, 1)) return
   try { TGA.setHeaderColor?.(c) } catch {}
+}
+/* Mini Appning umumiy foni: header brend ko'k bo'lsa ham, sahifa qisqa
+   bo'lib qolsa (masalan bo'sh Buyurtmalar) pastda brend ko'k ko'rinmasligi
+   uchun fon alohida — tema fonida beriladi. */
+export function setTgBackgroundColor(c: string) {
+  if (!tgVersionAtLeast(6, 1)) return
   try { TGA.setBackgroundColor?.(c) } catch {}
 }
 export function setTgBottomBarColor(c: string) {
@@ -118,6 +124,10 @@ export function initTelegram() {
       // tugmalari ostida qolib qormasin). Hisobot kattaroq bo'lsa o'sha
       // qiymat ishlatiladi.
       st.setProperty('--tg-csa-top', `${Math.max(eff, 102)}px`)
+      // Sarlavhali sahifalarning sarlavha qatori Telegramning native
+      // tugmalari (Close/...) bilan BIR QATORDA turadi: status bar
+      // ostidan boshlanadi. Bosh menyu buni ishlatmaydi (--sat qoladi).
+      st.setProperty('--hdr-title-top', 'env(safe-area-inset-top)')
     } else if (andr) {
       // ANDROID: sarlavha tepaga ko'tarildi — 72px zaxira bekor. Endi hisobot
       // qilingan inset ishlatiladi (Telegram tugmalari fullscreen'da kontent
@@ -128,11 +138,13 @@ export function initTelegram() {
       // Hisobot kelsa o'sha qiymat; kelmasa kamida 56px zaxira — Telegram
       // Android yuqori paneli kontent ustiga chizilib qolmasin.
       st.setProperty('--tg-csa-top', `${Math.max(eff, 56)}px`)
+      st.setProperty('--hdr-title-top', `${Math.max(Math.max(eff, 56) - 48, 0)}px`)
     } else {
       // Desktop Telegram / oddiy brauzer: insetlar ishonchsiz, tozalansin
       // (CSS tomondan env(safe-area-inset-top) o'zi ishlaydi).
       st.setProperty('--tg-extra', '0px')
       st.removeProperty('--tg-csa-top')
+      st.setProperty('--hdr-title-top', '0px')
     }
     const effB = Math.max(bottom, Number(sa.bottom) || 0)
     if (TGA && TGA.platform === 'android') {

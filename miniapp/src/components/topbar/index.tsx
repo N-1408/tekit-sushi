@@ -45,7 +45,7 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
   }, [title, loc.pathname])
   const inner = (
     <div className="text-[var(--ink)] border-b border-[var(--line)]">
-      <div className="max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 pt-1 pb-2">
+      <div className={`max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 ${title ? 'min-h-[40px]' : 'pt-1 pb-2'}`}>
         {title ? (
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 w-full">
             {browserBack ? (
@@ -70,5 +70,10 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
     </div>
   )
   if (flat) return inner
-  return <header className="sticky top-0 z-30 tk-topbar-blue" style={{ paddingTop: 'calc(2px + var(--sat))' }}>{inner}</header>
+  return <header className="sticky top-0 z-30 tk-topbar-blue" style={{
+    /* Sarlavhali sahifa: sarlavha Telegram native tugmalari orasida
+       (markazda). Sarlavhasiz (bosh menyu): kontent tugmalar OSTIDA. */
+    paddingTop: title ? 'var(--hdr-title-top, 0px)' : 'calc(2px + var(--sat))',
+    borderRadius: '0 0 28px 28px',
+  }}>{inner}</header>
 }
