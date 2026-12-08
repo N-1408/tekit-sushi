@@ -156,7 +156,7 @@ export async function checkReviewCode(code: string): Promise<{ found: boolean; o
 }
 
 export async function submitReview(code: string, rating: number, text: string): Promise<{ ok: boolean; error?: string }> {
-  const r = await fetch(`${API_BASE}/api/me`, {
+  const r = await fetch(`${API_BASE}/api/me?type=review-submit`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ type: 'review-submit', code, rating, text }),
   })
