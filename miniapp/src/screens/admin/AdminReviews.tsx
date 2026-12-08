@@ -158,7 +158,8 @@ function Body() {
       <div className="px-4 mt-4">
         <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--mut)] px-1">{t.aRevLinks}</div>
         <div className="mt-2 space-y-2">
-          <div className="flex items-center gap-2 bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 h-[56px]">
+          <div className="flex items-center gap-2 border rounded-[18px] px-4 h-[56px]" style={{ background: 'color-mix(in srgb, var(--btn) 14%, transparent)', borderColor: 'color-mix(in srgb, var(--btn) 50%, transparent)' }}>
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[var(--btn)] border border-[var(--btn)] rounded-full px-2 py-0.5 shrink-0">WEB</span>
             <span className="text-[13px] font-extrabold text-[var(--ink)] flex-1 truncate">{t.aRevWeb}</span>
             <button onClick={async () => { if (await copyText(webLinkOf())) { showToast(t.aRevCopied); haptic('success') } }} className="text-[11px] font-extrabold text-[var(--btn)] px-1.5 py-1 whitespace-nowrap">{t.aRevCopy}</button>
             <button onClick={openWeb} className="text-[11px] font-extrabold text-[var(--btn)] px-1.5 py-1 whitespace-nowrap">{t.aRevQr}</button>
