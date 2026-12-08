@@ -259,7 +259,7 @@ export default async (req, res) => {
     const action = str(req.query.action || 'orders', 20);
     try {
       if (action === 'bootstrap') {
-        const [o, st, catsR, itemsR, promosR, riskR, syncR, revR, revCR] = await Promise.all([
+        const [o, st, catsR, itemsR, promosR, riskR, syncR, revR, revCR, clickR] = await Promise.all([
           P.query(`SELECT id, created_at, name, phone, address, branch, delivery_type, payment, total, status, status_note,
                           items, note, delivery_time, promo_code, discount, iiko_order_id, iiko_error,
                           delivery_provider, delivery_status, delivery_fee, delivery_data, payment_status, payment_url
