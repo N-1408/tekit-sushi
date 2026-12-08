@@ -134,7 +134,14 @@ export function initTelegram() {
       st.removeProperty('--tg-csa-top')
     }
     const effB = Math.max(bottom, Number(sa.bottom) || 0)
-    if (effB > 0 && (ios || andr)) st.setProperty('--tg-csa-bottom', `${effB}px`)
+    if (TGA && TGA.platform === 'android') {
+      // ANDROID: Telegramning pastki paneli (orqaga/yopish tugmalari) webview
+      // USTIGA chiziladi. Hisobot kelsa o'sha qiymat ishlatiladi; hisobot
+      // kelmasa ham kamida 48px zaxira qoldiriladi — aks holda pastdagi
+      // "Buyurtma berish" va shunga o'xshagan tugmalar panel ostida qolib
+      // ketadi (ega qarori 2026-12-08).
+      st.setProperty('--tg-csa-bottom', `${Math.max(effB, 48)}px`)
+    } else if (effB > 0 && (ios || andr)) st.setProperty('--tg-csa-bottom', `${effB}px`)
     else st.removeProperty('--tg-csa-bottom')
   }
   try { TGA.onEvent?.('viewportChanged', applyInsets) } catch {}
