@@ -93,7 +93,8 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
   const coinsBal = coins?.balance || 0
   const coinMax = Math.min(coinsBal, Math.max(0, grand))
   const [coinUse, setCoinUse] = React.useState('')
-  const coinsUsed = coins?.can_spend ? Math.min(Math.max(0, parseInt(coinUse.replace(/\D/g, ''), 10) || 0), coinMax) : 0
+  const coinTyped = coins?.can_spend ? (parseInt(coinUse.replace(/\D/g, ''), 10) || 0) : 0
+  const coinsUsed = coins?.can_spend ? Math.min(coinTyped, coinMax) : 0
   const payable = Math.max(0, grand - coinsUsed)
   const idemRef = React.useRef<string>('')
 
@@ -410,6 +411,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
                         className="press px-5 rounded-xl bg-navy text-white text-[13px] font-bold shrink-0">{t.coinsAll}</button>
                     </div>
                     <div className="text-[12.5px] font-semibold text-[var(--mut2)] mt-1.5">{t.coinsBalanceLabel}: {fmt(coinsBal)} coin</div>
+                    {coinTyped > coinsBal && <div className="text-[12.5px] font-bold text-rose-500 mt-1">{t.coinsErrBalance}</div>}
                   </>
                 ) : (
                   <div className="bg-navy-soft rounded-xl px-3 py-2.5 text-[13px] font-semibold text-[var(--acc)] leading-snug">{t.coinsLockedHint} · {t.coinsBalanceLabel}: {fmt(coinsBal)} coin</div>
