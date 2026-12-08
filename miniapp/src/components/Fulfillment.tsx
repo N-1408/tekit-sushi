@@ -546,8 +546,8 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
             </button>
           )}
           <button onClick={confirm} disabled={!ready} data-autofocus
-            className="press focus-ring flex-1 py-3.5 rounded-2xl text-white text-[15px] font-extrabold flex items-center justify-center gap-2 bg-gradient-to-b from-[#1D33C9] to-[#0F1E9A] shadow-[0_12px_26px_-8px_rgba(15,30,154,.65)] active:scale-[.98] transition-all disabled:opacity-40">
-            <IcCheck s={17} /> {t.delConfirm}
+            className="press focus-ring flex-1 py-3.5 rounded-2xl bg-navy text-white text-[15px] font-extrabold shadow-[0_10px_22px_-8px_rgba(15,30,154,.6)] active:scale-[.98] transition-transform disabled:opacity-40">
+            {t.delConfirm}
           </button>
         </div>
       }>
@@ -632,8 +632,16 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
                     </span>
                     <span className="text-[12.5px] font-extrabold text-[var(--acc)] flex items-center gap-0.5 shrink-0">{t.pickChange}<IcChevR s={13} /></span>
                     <input type="time" value={time || ''} onChange={e => onNativeTime(e.target.value)}
+                      aria-label={t.pickSchedTitle} step={Math.max(1, eff.slot_minutes) * 60}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer lg:hidden" />
+                    {/* PC (lg+): brauzerning o'z tanlash ro'yxati — jadval slotlari.
+                        Ko'rinmas input PCda ochilmasligi uchun faqat telefonda ishlaydi. */}
+                    <select value={time || ''} onChange={e => onNativeTime(e.target.value)}
                       aria-label={t.pickSchedTitle}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer hidden lg:block">
+                      <option value="">{time || '--:--'}</option>
+                      {slots.map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
                   </div>
                 ))}
                 </div>
