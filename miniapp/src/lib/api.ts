@@ -59,7 +59,7 @@ export async function adminSession(): Promise<boolean> {
   } catch { return false }
 }
 
-export async function tgLogin(code: string, verifier: string, redirectUri: string, scope?: 'admin' | 'user'): Promise<{ ok: boolean; pending?: boolean; role?: string; tg_id?: number; name?: string }> {
+export async function tgLogin(code: string, verifier: string, redirectUri: string, scope?: 'admin' | 'user'): Promise<{ ok: boolean; pending?: boolean; error?: string; role?: string; tg_id?: number; name?: string }> {
   const r = await fetch(`${API_BASE}/api/auth`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'tg-login', code, code_verifier: verifier, redirect_uri: redirectUri, scope }),
@@ -68,7 +68,7 @@ export async function tgLogin(code: string, verifier: string, redirectUri: strin
 }
 
 /* Telegram Login Widget (rasmiy skript) natijasi bilan kirish */
-export async function tgWidgetLogin(user: any, scope?: 'user'): Promise<{ ok: boolean; pending?: boolean; role?: string; tg_id?: number; name?: string }> {
+export async function tgWidgetLogin(user: any, scope?: 'user'): Promise<{ ok: boolean; pending?: boolean; error?: string; role?: string; tg_id?: number; name?: string }> {
   const r = await fetch(`${API_BASE}/api/auth`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'widget-login', user, scope }),
