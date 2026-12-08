@@ -45,7 +45,7 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
   }, [title, loc.pathname])
   const inner = (
     <div className="text-[var(--ink)] border-b border-[var(--line)]">
-      <div className="max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 py-2.5">
+      <div className="max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 pt-1 pb-2">
         {title ? (
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 w-full">
             {browserBack ? (
@@ -70,5 +70,5 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
     </div>
   )
   if (flat) return inner
-  return <header className="sticky top-0 z-30 tk-topbar-blue" style={{ paddingTop: 'calc(8px + var(--sat))' }}>{inner}</header>
+  return <header className="sticky top-0 z-30 tk-topbar-blue" style={{ paddingTop: 'calc(2px + var(--sat))' }}>{inner}</header>
 }
