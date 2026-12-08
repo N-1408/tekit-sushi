@@ -8,6 +8,7 @@ import { fmt, fmtWeight } from '../lib/money'
 import { pDesc } from '../lib/store'
 import { haptic, tgUser, currentTheme, subscribeTheme, changeTheme, type ThemeMode, hasNativeBack, isTelegramDesktop } from '../lib/tg'
 import { beginAddToCartAnim, flyProductToCart } from '../lib/addAnim'
+import { peekHeight, note } from '../lib/navtrack'
 import { AnimatedThemeToggler } from './magicui/animated-theme-toggler'
 import MapPicker from './MapPicker'
 import { DeliveryModal, PickupModal } from './Fulfillment'
@@ -409,6 +410,21 @@ export function Header() {
   const [langOpen, setLangOpen] = useState(false)
   const isWide = useIsDesktop()
   const hdrRef = useRef<HTMLElement | null>(null)
+  /* Header balandligi sahifa o'tishida silliq o'zgaradi: oldingi sahifa
+     headeri balandligini qoldiradi, shu balandlikdan hozirgisiga 300ms da
+     o'tamiz (navtrack). Birinchi yuklanishda animatsiya yo'q. */
+  const fromHRef = useRef(peekHeight())
+  useEffect(() => {
+    const el = hdrRef.current
+    if (!el) return
+    const to = el.offsetHeight
+    const from = fromHRef.current
+    if (from && Math.abs(to - from) > 4 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 300, easing: 'cubic-bezier(.32,.72,0,1)' })
+    }
+    note('/', to)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
 
   return (
@@ -434,15 +450,15 @@ export function Header() {
               </button>
               {/* o'ngda: Savat, Buyurtmalar, Profil */}
               <div className="justify-self-end flex items-center gap-1.5 shrink-0">
-                <button onClick={() => { haptic(); setProfilePanelOpen(false); setOrdersPanelOpen(false); setCartPanelOpen(true) }}
+                <button onClick={() => { haptic(); nav('/cart') }}
                   className="press focus-ring flex items-center gap-2 h-11 px-4 rounded-full bg-[var(--hdr-chip)] text-[14.5px] font-medium uppercase tracking-wide text-white hover:bg-[var(--hdr-chip-hover)] active:scale-[.97] transition-all">
                   <IcBag s={16} />{t.tabCart}
                 </button>
-                <button onClick={() => { haptic(); setCartPanelOpen(false); setProfilePanelOpen(false); setOrdersPanelOpen(true) }}
+                <button onClick={() => { haptic(); nav('/orders') }}
                   className="press focus-ring flex items-center gap-2 h-11 px-4 rounded-full bg-[var(--hdr-chip)] text-[14.5px] font-medium uppercase tracking-wide text-white hover:bg-[var(--hdr-chip-hover)] active:scale-[.97] transition-all">
                   <IcNavOrders s={16} />{t.tabOrders}
                 </button>
-                <button onClick={() => { haptic(); setCartPanelOpen(false); setOrdersPanelOpen(false); setProfilePanelOpen(true) }}
+                <button onClick={() => { haptic(); nav('/profile') }}
                   className="press focus-ring flex items-center gap-2 h-11 px-4 rounded-full bg-[var(--hdr-chip)] text-[14.5px] font-medium uppercase tracking-wide text-white hover:bg-[var(--hdr-chip-hover)] active:scale-[.97] transition-all">
                   <IcUser s={16} />{t.tabProfile}
                 </button>
