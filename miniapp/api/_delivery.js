@@ -89,14 +89,15 @@ async function orderPoint(orderId) {
 
 // crew_group_id: test (25) yoki haqiqiy (4) — tarifni o'zi tanlaydi
 function crewGroupId() {
-  return process.env.MILLENNIUM_TEST_MODE === '1'
+  // JSON body uchun raqam bo'lishi shart: TM string qabul qilmaydi (code 9).
+  return Number(process.env.MILLENNIUM_TEST_MODE === '1'
     ? (process.env.MILLENNIUM_CREW_GROUP_TEST || '25')
-    : (process.env.MILLENNIUM_CREW_GROUP_REAL || '4');
+    : (process.env.MILLENNIUM_CREW_GROUP_REAL || '4'));
 }
 
 function clientIdParam() {
   const c = (process.env.MILLENNIUM_CLIENT_ID || '').trim();
-  return c ? { client_id: c } : {};
+  return c ? { client_id: Number(c) } : {};
 }
 
 // TM source_time: YYYYMMDDHHMMSS (Toshkent vaqti)
@@ -130,13 +131,13 @@ export async function createDelivery(order) {
       const params = {
         crew_group_id: crewGroupId(),
         phone: String(order.phone || '').replace(/[^\d+]/g, ''),
-        addresses: JSON.stringify([
+        addresses: [
           { address: branch.address, lat: branch.lat, lon: branch.lon },
           { address: order.address || '', ...(dest ? { lat: dest.lat, lon: dest.lon } : {}) },
-        ]),
+        ],
         source_time: tmSourceTime(),
         comment: [order.note, order.addr_note, order.status_note].filter(Boolean).join('; ').slice(0, 500),
-        check_duplicate: 'false',
+        check_duplicate: false,
         ...clientIdParam(),
       };
       const r = await tmCall('create_order2', params);
@@ -186,7 +187,7 @@ export async function cancelDelivery(orderId, externalId) {
     } catch { target = null; }
   }
   if (!target) return { provider, status: 'error', error: 'external_id yo\u2018q' };
-  const r = await tmCall('change_order_state', { order_id: String(target), state_id: '34' });
+  const r = await tmCall('change_order_state', { order_id: Number(target), state_id: 34 });
   if (r.unconfigured) return { provider, status: 'unconfigured' };
   if (!r.ok) return { provider, status: 'error', raw: r.body };
   return { provider, status: 'cancelled', raw: r.body };
@@ -226,7 +227,7 @@ export async function quoteDelivery(payload) {
       source_lon: branch.lon,
       dest_lat: Number(payload.lat),
       dest_lon: Number(payload.lon),
-      analyze_route: 'true',
+      analyze_route: true,
       ...clientIdParam(),
     };
     const r = await tmCall('calc_order_cost2', params);
