@@ -11,8 +11,9 @@ import { ThemeToggle } from '../../components/ui'
 export type AdminData = {
   orders: any[]; stats: any; cats: any[]; items: any[]; promos: any[]
   risk?: Record<string, number>; settings?: Record<string, string>
+  reviews?: any[]; review_codes?: any[]
 }
-const EMPTY_DATA: AdminData = { orders: [], stats: null, cats: [], items: [], promos: [] }
+const EMPTY_DATA: AdminData = { orders: [], stats: null, cats: [], items: [], promos: [], reviews: [], review_codes: [] }
 
 export type AdminCtx = {
   key: string; roleOk: boolean; uid?: number
@@ -123,7 +124,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
       if (!r.ok) return
       const j = await r.json()
       if (j?.ok) {
-        const n: AdminData = { orders: j.orders || [], stats: j.stats || null, cats: j.cats || [], items: j.items || [], promos: j.promos || [] }
+        const n: AdminData = { orders: j.orders || [], stats: j.stats || null, cats: j.cats || [], items: j.items || [], promos: j.promos || [], reviews: j.reviews || [], review_codes: j.review_codes || [] }
         setData(n)
         try { localStorage.setItem('tk-admin-data', JSON.stringify(n)) } catch {}
       }
@@ -145,7 +146,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
       if (!r.ok) return
       const j = await r.json()
       if (j?.ok) {
-        const n: AdminData = { orders: j.orders || [], stats: j.stats || null, cats: j.cats || [], items: j.items || [], promos: j.promos || [] }
+        const n: AdminData = { orders: j.orders || [], stats: j.stats || null, cats: j.cats || [], items: j.items || [], promos: j.promos || [], reviews: j.reviews || [], review_codes: j.review_codes || [] }
         setData(n)
         try { localStorage.setItem('tk-admin-data', JSON.stringify(n)) } catch {}
       }
