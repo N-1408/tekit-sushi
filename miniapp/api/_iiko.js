@@ -1,7 +1,7 @@
 // iiko Cloud API klienti va nomenklatura sinxronizatsiyasi.
 // Hobby rejada 12 funksiya limiti: alohida funksiya emas, admin.js ichidan chaqiriladi.
 // Maxfiy qiymatlar faqat env'dan o'qiladi, javoblarga chiqarilmaydi.
-import { registerThumbs } from './_thumbs.js';
+import { registerThumbs, warmThumbs } from './_thumbs.js';
 import { applyTranslations } from './_iiko_translate.js';
 
 const BASE = (process.env.IIKO_BASE_URL || 'https://api-ru.iiko.services').replace(/\/+$/, '');
@@ -503,6 +503,10 @@ export async function syncMenu(pool, { activate = true } = {}) {
 
   // Rasmlar: har bir sinxron iiko rasmlarini /api/img orqali xizmatga tayyorlaydi.
   await registerThumbs(pool);
+  /* Va hali tayyorlanmagan rasmlarni OLDINDAN yuklab-kichraytiradi:
+     mijoz menyuni ochganda rasmlar bazadan darhol beriladi. */
+  const warm = await warmThumbs(pool, { concurrency: 3, budgetMs: 15000 });
+  console.log('warmThumbs:', JSON.stringify(warm));
   // Menyu matnlarini tillarga tarjima qilish (qo'lda xarita + AI)
   await applyTranslations();
 

@@ -66,7 +66,7 @@ export default function Product() {
         {hasKbju && (
           <NutritionPanel
             className="mt-3 bg-[var(--panel)] border border-navy-line rounded-2xl px-3.5 py-3"
-            items={([[t.nKcal, p.kcal, ''], [t.nProt, p.protein, 'g'], [t.nFat, p.fat, 'g'], [t.nCarb, p.carbs, 'g']] as const)
+            items={([[t.nKcal, p.kcal, 'kkal'], [t.nProt, p.protein, 'g'], [t.nFat, p.fat, 'g'], [t.nCarb, p.carbs, 'g']] as const)
               .filter(([, v]) => v != null && (v as number) > 0)}
             per100={t.per100}
           />

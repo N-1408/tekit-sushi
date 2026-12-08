@@ -2,7 +2,8 @@ import React from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useStore } from '../../lib/store'
-import { tgUser, haptic, useNativeBack } from '../../lib/tg'
+import { tgUser, haptic, hasNativeBack } from '../../lib/tg'
+import { setPageBack } from '../../lib/backstack'
 import { adminSession } from '../../lib/api'
 import { authHeaders, tgOAuthStart, tgOAuthConfigured, tgOAuthFinish, tgOAuthStartUser, tgOAuthFinishUser, startSessionWatch } from '../../lib/admin'
 import { tgWidgetLogin } from '../../lib/api'
@@ -11,7 +12,9 @@ import { ThemeToggle } from '../../components/ui'
 export type AdminData = {
   orders: any[]; stats: any; cats: any[]; items: any[]; promos: any[]
   risk?: Record<string, number>; settings?: Record<string, string>
+  iikoLastSync?: any
   reviews?: any[]; review_codes?: any[]
+  clicks?: any
 }
 const EMPTY_DATA: AdminData = { orders: [], stats: null, cats: [], items: [], promos: [], reviews: [], review_codes: [] }
 
@@ -281,7 +284,10 @@ function TgWidgetLegacy({ onResult, scope }: { onResult: (r: 'ok' | 'pending' | 
 }
 
 export function AdminTopBar({ title, right, back }: { title: string; right?: React.ReactNode; back?: boolean }) {
-  useNativeBack(!!back)
+  React.useEffect(() => {
+    setPageBack(!!back && hasNativeBack() ? () => history.back() : null)
+    return () => setPageBack(null)
+  }, [back])
   return (
     <header className="sticky top-0 z-30 bg-paper border-b border-navy-line"
       style={{ paddingTop: 'calc(10px + var(--sat))' }}>
@@ -370,6 +376,8 @@ const TAB_ICON: Record<string, JSX.Element> = {
   customers: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>,
   dash: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-7" /><path d="M22 20H2" /></svg>,
   access: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>,
+  fikrlar: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>,
+  coins: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 6.5v11M9 9c0-1.4 1.3-2.5 3-2.5s3 1.1 3 2.5c0 2.7-6 1.8-6 4.5 0 1.4 1.3 2.5 3 2.5s3-1.1 3-2.5" /></svg>,
   reviews: <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" /></svg>,
 }
 
@@ -386,7 +394,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <AdminGate tabs>
       <AdminSidebar />
-      <div className="tk-admin lg:pl-[248px]">{children}</div>
+      <div className="tk-admin lg:pl-[248px]" style={{ paddingTop: 'var(--sat, 0px)' }}>{children}</div>
     </AdminGate>
   )
 }
@@ -400,6 +408,8 @@ function AdminSidebar() {
   const items = [
     { id: 'orders', to: '/admin', label: t.aTabO, icon: TAB_ICON.orders },
     { id: 'menu', to: '/admin/menu', label: t.aTabM, icon: TAB_ICON.menu },
+    { id: 'fikrlar', to: '/admin/fikrlar', label: t.aTabF, icon: TAB_ICON.fikrlar },
+    { id: 'coins', to: '/admin/coins', label: t.aTabCoins, icon: TAB_ICON.coins },
     { id: 'promos', to: '/admin/promos', label: t.aTabP, icon: TAB_ICON.promos },
     { id: 'reviews', to: '/admin/reviews', label: t.aTabR, icon: TAB_ICON.reviews },
     { id: 'dash', to: '/admin/dash', label: t.aTabD, icon: TAB_ICON.dash },
@@ -456,8 +466,8 @@ function AdminTabBar() {
     { id: 'access', to: '/admin/access', label: t.aTabA, icon: 'access' },
   ]
   const on = (to: string) => to === '/admin' ? loc.pathname === '/admin' || loc.pathname === '/admin/orders' : loc.pathname.startsWith(to)
-  /* Mijoz taraf Navbar bilan bir xil dizayn (tk-tabbar pill + sirg'aluvchi indikator) */
   const onIdx = tabs.findIndex(tb => on(tb.to))
+  /* Mijoz taraf Navbar bilan bir xil dizayn (faol tab: ikonka + matn pillasi) */
   return (
     <nav className="tk-tabbar lg:hidden" aria-label="admin">
       <div className="tk-tab-pill tk-tab-pill-7">

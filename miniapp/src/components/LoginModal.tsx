@@ -2,8 +2,9 @@ import React from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../lib/store'
 import { lockPageScroll } from '../lib/scrolllock'
-import { TGA, hasNativeBack, haptic } from '../lib/tg'
+import { haptic } from '../lib/tg'
 import { custOtpRequest, custOtpVerify, type Cust } from '../lib/api'
+import { useBackLayer } from '../lib/backstack'
 import { IcChevL, IcX } from './ui'
 
 const fmtD = (d: string) => {
@@ -33,6 +34,9 @@ export default function LoginModal({ open, onClose, initialPhoneD, onVerified }:
   const [err, setErr] = React.useState('')
   const stepRef = React.useRef(step)
   stepRef.current = step
+  /* Orqaga tugmasi: kod bosqichida raqamga qaytadi, boshqacha bo'lsa modalni yopadi */
+  const goBack = () => { if (stepRef.current === 'code') { setStep('phone'); setErr('') } else onClose() }
+  const zLogin = useBackLayer(open, goBack)
   /* Maydonlar nazor qilinmaydigan (uncontrolled) rejimda yuritiladi: ba'zi
      vebviewlar (masalan Telegram Desktop) controlled inputda kiritilgan
      belgilarni yutib yuboradi. Qiymat DOMda saqlanadi, holat faqat o'qish uchun. */
@@ -82,13 +86,6 @@ export default function LoginModal({ open, onClose, initialPhoneD, onVerified }:
     const unlock = lockPageScroll()
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKey)
-    const bb = TGA?.BackButton as any
-    let off: (() => void) | null = null
-    if (bb?.show && hasNativeBack()) {
-      const go = () => { if (stepRef.current === 'code') { setStep('phone'); setErr('') } else onClose() }
-      try { bb.onClick(go); bb.show() } catch {}
-      off = () => { try { bb.offClick?.(go); bb.hide() } catch {} }
-    }
     const id = window.setTimeout(() => {
       const el = document.querySelector('[data-autofocus]') as HTMLInputElement | null
       el?.focus()
@@ -97,7 +94,6 @@ export default function LoginModal({ open, onClose, initialPhoneD, onVerified }:
       window.clearTimeout(id)
       unlock()
       document.removeEventListener('keydown', onKey)
-      off?.()
       if (Math.abs(window.scrollY - prevScrollY) > 2) window.scrollTo(0, prevScrollY)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -130,7 +126,7 @@ export default function LoginModal({ open, onClose, initialPhoneD, onVerified }:
 
   if (!open) return null
   return createPortal(
-    <div className="fixed inset-0 z-[90]">
+    <div className="fixed inset-0 z-[90]" style={zLogin ? { zIndex: zLogin } : undefined}>
       <div className="absolute inset-0 bg-black/55 backdrop-blur-md" onClick={onClose} />
       <div className="absolute inset-0 grid place-items-center p-4 pointer-events-none">
         <div role="dialog" aria-modal="true" aria-label={t.login}

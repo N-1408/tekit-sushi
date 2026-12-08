@@ -4,6 +4,7 @@ import { syncMenu } from './_iiko.js';
 import { applyTranslations } from './_iiko_translate.js';
 import { notifyUser } from './_notify.js';
 import { rateLimit } from './_verify.js';
+import { registerThumbs, warmThumbs } from './_thumbs.js';
 
 
 
@@ -165,6 +166,19 @@ export default async (req, res) => {
         syncInfo = 'iiko sinxron xato: ' + String((se && se.message) || se).slice(0, 200);
       }
     }
+    /* Rasmlar iiko sinxroni ishlamasa ham (token xatosi va h.k.) /api/img
+       orqali xizmatlanishi kerak. Faqat raw http URL qolgan bo'lsa (arzon
+       hisoblagich so'rovi) bir marta ro'yxatga olib, kichraytirilgan
+       nusxalarni budjet bilan oldindan tayyorlaymiz. Keyingi so'rovlarda
+       hisoblagich 0 bo'lgani uchun bu ish boshqadan qaytarilmaydi. */
+    try {
+      const rawImg = (await p.query(`SELECT count(*)::int AS n FROM menu_items WHERE active = true AND img LIKE 'http%'`)).rows[0].n;
+      if (rawImg > 0) {
+        await registerThumbs(p);
+        const warm = await warmThumbs(p, { concurrency: 3, budgetMs: 5000 });
+        console.log('menu img fallback:', rawImg, JSON.stringify(warm));
+      }
+    } catch (ie) { console.error('menu img fallback xato:', ie && ie.message); }
     const cats = (await p.query(
       `SELECT slug, sort, title_uz, title_ru, title_en, emoji, sale_active, sale_percent
        FROM menu_categories WHERE active = true ORDER BY sort`)).rows;

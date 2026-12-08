@@ -3,9 +3,10 @@ import { createPortal } from 'react-dom'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { API_BASE } from '../lib/api'
-import { haptic, TGA } from '../lib/tg'
+import { haptic } from '../lib/tg'
 import { IcChevL, IcLocate } from './ui'
 import { hasNativeBack as hasNativeBackBtn } from '../lib/tg'
+import { useBackLayer } from '../lib/backstack'
 
 type Pt = { lat: number; lon: number }
 
@@ -76,15 +77,9 @@ export default function MapPicker({ open, initial, onPick, onClose, t }: {
     return () => clearTimeout(t0)
   }, [open])
 
-  /* Telegramning native "orqaga" tugmasi: xaritani yopadi (tarixga qaytmaydi). */
-  React.useEffect(() => {
-    if (!open) return
-    const bb = TGA?.BackButton as any
-    if (!bb?.show) return
-    const close = () => onClose()
-    try { bb.onClick(close); bb.show() } catch {}
-    return () => { try { bb.offClick?.(close); bb.hide() } catch {} }
-  }, [open, onClose])
+  /* Telegramning native "orqaga" tugmasi: xaritani yopadi (tarixga qaytmaydi).
+     Markaziy stek orqali: xarita stekda eng yuqorida, orqaga FAQAT xaritani yopadi. */
+  const zMap = useBackLayer(open, onClose)
 
   /* Qo'lda yozilgan manzilni geokodlaymiz: takliflar ro'yxati yozayotganda
      chiqadi, tanlanganda kordinatalar bilan birga qaytadi — shunda narx
@@ -159,7 +154,7 @@ export default function MapPicker({ open, initial, onPick, onClose, t }: {
 
   if (!open) return null
   const layer = (
-    <div className="fixed inset-0 z-[90] bg-[var(--bg2)] flex flex-col">
+    <div className="fixed inset-0 z-[90] bg-[var(--bg2)] flex flex-col" style={zMap ? { zIndex: zMap } : undefined}>
       <div className="flex items-center gap-3 px-4 pt-[calc(12px+var(--sat))] pb-3 border-b border-[var(--line)] bg-[var(--bg2)]">
         {hasNativeBack ? null : (
           <button onClick={onClose} className="press w-9 h-9 rounded-full bg-[var(--panel)] text-[var(--ink)] grid place-items-center active:scale-90 transition-transform" aria-label="back">

@@ -3,15 +3,18 @@ import { useStore, type MyOrder } from '../lib/store'
 import { fmt } from '../lib/money'
 import { TopBar, Empty } from '../components/ui'
 import { statusLabel, CHIP_STYLE } from './Orders'
+import { haptic } from '../lib/tg'
+import RateModal, { RateBadge } from '../components/RateOrder'
 
 export default function History({ variant = 'page', onBack }: { variant?: 'page' | 'panel'; onBack?: () => void }) {
   const panel = variant === 'panel'
   const { t, myOrders, refreshOrders, ordersLoaded } = useStore()
+  const [rateFor, setRateFor] = React.useState<MyOrder | null>(null)
   React.useEffect(() => { refreshOrders() }, [])
   const arc = myOrders.filter((o: MyOrder) => ['done', 'cancelled'].includes(o.status))
 
   return (
-    <div className={panel ? '' : 'pb-[calc(160px+var(--sab))] lg:pb-28'}>
+    <div className={panel ? '' : 'bg-[var(--bg)] pb-[calc(160px+var(--sab))] lg:pb-28'} style={panel ? undefined : { minHeight: '100dvh' }}>
       {!panel && <TopBar title={t.historyTitle} />}
       {!ordersLoaded ? (
         <div className="px-4 mt-4 space-y-2.5" aria-hidden="true">
@@ -37,11 +40,19 @@ export default function History({ variant = 'page', onBack }: { variant?: 'page'
                   {new Date(o.at).toLocaleDateString()} · {o.items.map(i => i.title).slice(0, 2).join(', ')}{o.items.length > 2 ? ` +${o.items.length - 2}` : ''}
                 </div>
               </div>
-              <span className="text-[13.5px] font-extrabold whitespace-nowrap">{fmt(o.sum)}</span>
+              <div className="text-right shrink-0">
+                <span className="text-[13.5px] font-extrabold whitespace-nowrap">{fmt(o.sum - (o.coinsUsed || 0))}</span>
+                {o.coinsUsed ? <div className="text-[10.5px] font-bold text-[var(--mut2)]">−{fmt(o.coinsUsed)} coin</div> : null}
+                {o.coinsEarned && o.status === 'done' ? <div className="text-[10.5px] font-bold text-emerald-600">+{fmt(o.coinsEarned)} {t.ordCoinsEarned}</div> : null}
+                {o.status === 'done' && (o.rated
+                  ? <div className="mt-1"><RateBadge rating={o.myRating || 5} /></div>
+                  : <button onClick={() => { haptic(); setRateFor(o) }} className="press mt-1.5 h-7 px-3 rounded-full bg-[var(--btn)] text-white text-[10.5px] font-extrabold active:scale-[.97] transition-transform">{t.rateBtn}</button>)}
+              </div>
             </div>
           ))}
         </div>
       )}
+      <RateModal order={rateFor} onClose={() => setRateFor(null)} />
     </div>
   )
 }

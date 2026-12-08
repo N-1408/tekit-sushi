@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, startTransition } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { lockPageScroll } from '../lib/scrolllock'
@@ -6,13 +6,13 @@ import { useStore, pName, pImg, isSpicy, type Product } from '../lib/store'
 import { cartLiveText } from '../lib/i18n'
 import { fmt, fmtWeight } from '../lib/money'
 import { pDesc } from '../lib/store'
-import { haptic, useNativeBack, tgUser, currentTheme, subscribeTheme, changeTheme, type ThemeMode, TGA, hasNativeBack, isTelegramDesktop } from '../lib/tg'
+import { haptic, tgUser, currentTheme, subscribeTheme, changeTheme, type ThemeMode, hasNativeBack, isTelegramDesktop } from '../lib/tg'
 import { beginAddToCartAnim, flyProductToCart } from '../lib/addAnim'
 import { AnimatedThemeToggler } from './magicui/animated-theme-toggler'
 import MapPicker from './MapPicker'
-import { DeliveryModal, PickupModal, InitialChoiceModal } from './Fulfillment'
+import { DeliveryModal, PickupModal } from './Fulfillment'
 import { BrandLogo } from './topbar/brand-logo'
-import { TAB_PATHS } from './topbar'
+import { useBackLayer } from '../lib/backstack'
 
 const CDN = 'https://cdn.delever.uz/delever/'
 
@@ -41,8 +41,14 @@ export const IcPin = ({ s = 15 }: { s?: number }) => (
 
 export const IcClock = ({ s = 18 }: { s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-    <path d="M9.16634 6.33337C9.16634 5.87314 8.79324 5.50004 8.33301 5.50004C7.87277 5.50004 7.49967 5.87314 7.49967 6.33337V7.9347L6.14494 9.01786C5.78547 9.30526 5.72705 9.82966 6.01446 10.1891C6.30186 10.5486 6.82626 10.607 7.18572 10.3196L8.8534 8.98624C9.05119 8.8281 9.16634 8.5886 9.16634 8.33536V6.33337Z" />
-    <path d="M14.6663 8.00004C14.6663 11.6819 11.6816 14.6667 7.99967 14.6667C4.31778 14.6667 1.33301 11.6819 1.33301 8.00004C1.33301 4.31814 4.31778 1.33337 7.99967 1.33337C11.6816 1.33337 14.6663 4.31814 14.6663 8.00004ZM12.9997 8.00004C12.9997 10.7615 10.7611 13 7.99967 13C5.23825 13 2.99967 10.7615 2.99967 8.00004C2.99967 5.23862 5.23825 3.00004 7.99967 3.00004C10.7611 3.00004 12.9997 5.23862 12.9997 8.00004Z" />
+    <path fillRule="evenodd" clipRule="evenodd" d="M9.16634 6.33337C9.16634 5.87314 8.79324 5.50004 8.33301 5.50004C7.87277 5.50004 7.49967 5.87314 7.49967 6.33337V7.9347L6.14494 9.01786C5.78547 9.30526 5.72705 9.82966 6.01446 10.1891C6.30186 10.5486 6.82626 10.607 7.18572 10.3196L8.8534 8.98624C9.05119 8.8281 9.16634 8.5886 9.16634 8.33536V6.33337Z" />
+    <path fillRule="evenodd" clipRule="evenodd" d="M14.6663 8.00004C14.6663 11.6819 11.6816 14.6667 7.99967 14.6667C4.31778 14.6667 1.33301 11.6819 1.33301 8.00004C1.33301 4.31814 4.31778 1.33337 7.99967 1.33337C11.6816 1.33337 14.6663 4.31814 14.6663 8.00004ZM12.9997 8.00004C12.9997 10.7615 10.7611 13 7.99967 13C5.23825 13 2.99967 10.7615 2.99967 8.00004C2.99967 5.23862 5.23825 3.00004 7.99967 3.00004C10.7611 3.00004 12.9997 5.23862 12.9997 8.00004Z" />
+  </svg>
+)
+
+export const IcBolt = ({ s = 18 }: { s?: number }) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+    <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
   </svg>
 )
 
@@ -173,14 +179,16 @@ export const IcTag = ({ s = 18 }: { s?: number }) => (
   </svg>
 )
 
+/* Naqd pul: banknota (o'rtada dumaloq, chetlarida mayda belgilar) */
 export const IcCash = ({ s = 18 }: { s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-    <path fillRule="evenodd" clipRule="evenodd" d="M1.9 3.6h12.2c.61 0 1.1.49 1.1 1.1v6.6c0 .61-.49 1.1-1.1 1.1H1.9c-.61 0-1.1-.49-1.1-1.1V4.7c0-.61.49-1.1 1.1-1.1ZM8 6.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z" />
+    <path fillRule="evenodd" clipRule="evenodd" d="M2 3.8h12c.66 0 1.2.54 1.2 1.2v6c0 .66-.54 1.2-1.2 1.2H2c-.66 0-1.2-.54-1.2-1.2V5c0-.66.54-1.2 1.2-1.2ZM8 6.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4ZM3.4 5.7a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6Zm9.2 3a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6Z" />
   </svg>
 )
+/* Plastik karta: dumaloq burchakli karta, yuqorida chiziq, pastda chip */
 export const IcCard = ({ s = 18 }: { s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-    <path fillRule="evenodd" clipRule="evenodd" d="M3.2 3.4h9.6c.99 0 1.8.81 1.8 1.8v5.6c0 .99-.81 1.8-1.8 1.8H3.2c-.99 0-1.8-.81-1.8-1.8V5.2c0-.99.81-1.8 1.8-1.8ZM1.4 6.2h13.2v1.9H1.4Z" />
+    <path fillRule="evenodd" clipRule="evenodd" d="M2.8 3.5h10.4c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5H2.8c-.83 0-1.5-.67-1.5-1.5V5c0-.83.67-1.5 1.5-1.5ZM1.3 6.2h13.4v1.4H1.3ZM3.2 8.6h2.6v2.2H3.2Z" />
   </svg>
 )
 
@@ -295,7 +303,7 @@ const FlagEN = ({ s = 15 }: { s?: number }) => (
   </svg>
 )
 const FLAGS: Record<string, (p: { s?: number }) => React.ReactElement> = { uz: FlagUZ, ru: FlagRU, en: FlagEN }
-const FlagOf = ({ l, s = 15 }: { l: string; s?: number }) => { const F = FLAGS[l] || FlagUZ; return <F s={s} /> }
+export const FlagOf = ({ l, s = 15 }: { l: string; s?: number }) => { const F = FLAGS[l] || FlagUZ; return <F s={s} /> }
 const LANG_NAME: Record<string, string> = { uz: "O'zbekcha", ru: 'Русский', en: 'English' }
 
 /* Til tanlash pastki oynasi: bayroq + nom, joriy tilda belgi.
@@ -395,91 +403,12 @@ function HeaderLang() {
 /* ---------- bosh sahifa headeri: FAQAT logo + nom.
    Barcha ikonkalar (yetkazish/olib-ketish, til, tema, profil) Profile
    ekraniga ko'chirildi. ---------- */
-/* Desktop: buyurtma turi tanlovi — mobil headerdagi kabi bosilganda
-   "Yetkazib berish / Olib ketish" paneli ochiladi, variant tanlansa mos
-   modal (manzil/filial) chiqadi. onPick — Header'ning chooseMode'i. */
-function HeaderModePicker({ mode, t, onPick }: {
-  mode: string; t: any; onPick: (m: 'delivery' | 'pickup') => void
-}) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', onDoc)
-    window.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('mousedown', onDoc); window.removeEventListener('keydown', onKey) }
-  }, [open])
-  return (
-    <div ref={ref} className="relative min-w-0">
-      <button onClick={() => { haptic(); setOpen(v => !v) }} aria-haspopup="listbox" aria-expanded={open}
-        className="press focus-ring flex items-center gap-1.5 h-11 pl-3.5 pr-3 rounded-full bg-[var(--hdr-chip)] text-[15px] font-medium uppercase tracking-wide text-white active:scale-[.97] transition-transform min-w-0">
-        <span className="truncate">{mode === 'delivery' ? t.fcDel : mode === 'pickup' ? t.fcPick : t.orderType}</span>
-        <span className={`transition-transform duration-150 shrink-0 ${open ? 'rotate-90' : ''}`}><IcChevR s={12} /></span>
-      </button>
-      <div role="listbox" aria-label="order-type"
-        className={`absolute left-0 top-[calc(100%+8px)] z-30 w-56 rounded-2xl border border-[var(--line)] bg-[var(--panel)] shadow-[0_16px_40px_-16px_rgba(0,0,0,.35)] p-1.5 origin-top-left motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out ${open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}>
-        {ORDER_MODES.map(m => (
-          <button key={m} role="option" aria-selected={mode === m}
-            onClick={() => { setOpen(false); onPick(m) }}
-            className={`press w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-[13px] font-extrabold transition-colors ${mode === m ? 'bg-[var(--chip-on)] text-[var(--chip-on-ink)]' : 'text-[var(--ink2)] hover:bg-[var(--soft)]'}`}>
-            {m === 'delivery' ? <IcTruck s={16} /> : <IcStore s={16} />}
-            {m === 'delivery' ? t.fcDel : t.fcPick}
-            {mode === m && <span className="ml-auto"><IcCheck s={14} /></span>}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 export function Header() {
-  const { t, lang, setLang, user, ob, mode, setMode, ordersActiveCount } = useStore()
+  const { t, lang, setLang } = useStore()
   const nav = useNavigate()
-  const [delOpen, setDelOpen] = useState(false)
-  const [pickOpen, setPickOpen] = useState(false)
   const [langOpen, setLangOpen] = useState(false)
-  const [selOpen, setSelOpen] = useState(false)
-  const [selAnim, setSelAnim] = useState(false)
-  const selAnimT = useRef<number | null>(null)
-  // Panel ochilishi/yopilishi FAQAT transform/opacity (overlay) — sahifa qayta joylashmaydi.
-  // will-change faqat animatsiya davomida: state + taymer bilan yoqiladi/o'chiriladi.
-  const toggleSel = () => {
-    haptic()
-    setSelOpen(v => !v)
-    setSelAnim(true)
-    if (selAnimT.current) window.clearTimeout(selAnimT.current)
-    selAnimT.current = window.setTimeout(() => setSelAnim(false), 280)
-  }
-  useEffect(() => () => { if (selAnimT.current) window.clearTimeout(selAnimT.current) }, [])
-  /* Variant tanlash: panel DARHOL yopiladi, mos modal (manzil/filial) ochiladi;
-     setMode (butun ilova qayta renderi) startTransition ichida — animatsiya kutmaydi.
-     Tanlangan variantni yana bosish ham modalni ochadi (manzilni o'zgartirish uchun). */
-  const chooseMode = (m: 'delivery' | 'pickup') => {
-    haptic('medium')
-    setSelOpen(false)
-    if (m === 'delivery') setDelOpen(true); else setPickOpen(true)
-    startTransition(() => setMode(m))
-  }
-  const [askState, setAskState] = useState(() => {
-    try { return !localStorage.getItem('tk-onboarded') } catch { return true }
-  })
   const isWide = useIsDesktop()
   const hdrRef = useRef<HTMLElement | null>(null)
-  // Panel ochiq bo'lsa: tashqariga bosilsa yoki Escape bosilsa yopiladi
-  useEffect(() => {
-    if (!selOpen || isWide) return
-    const onDown = (e: PointerEvent) => {
-      if (hdrRef.current && !hdrRef.current.contains(e.target as Node)) setSelOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelOpen(false) }
-    document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey) }
-  }, [selOpen, isWide])
-  // birinchi tashrif: bir marta so'raladi; yopilsa ham yoziladi
-  const askOpen = askState && !!user && !ob
 
 
   return (
@@ -495,7 +424,6 @@ export function Header() {
               <div className="justify-self-start flex items-center gap-2 min-w-0">
                 <HeaderLang />
                 <ThemeToggle variant="header" />
-                <HeaderModePicker mode={mode} t={t} onPick={chooseMode} />
               </div>
               {/* markazda: logo */}
               <button onClick={() => nav('/')} aria-label="Tekit Sushi"
@@ -523,77 +451,29 @@ export function Header() {
           </div>
         </header>
       ) : (
-        /* MOBIL: Feed up uslubidagi yagona ko'k header.
-           1-qator: logo markazda (oq).
-           2-qator: chapda til tugmasi, markazda buyurtma turi, o'ngda tema. */
+        /* MOBIL: yagona qatorli ko'k header.
+           (Ega qarori 2026-12-08: "Buyurtma turi" headerdan olindi — manzil va
+           turi endi faqat buyurtma berish paytida tanlanadi; bo'shagan o'rniga
+           logo ko'chirildi.) Chapda til, markazda logo, o'ngda tema. */
         <header ref={hdrRef} className="relative z-[31] text-white">
           <div className="max-w-[1240px] mx-auto">
-            <div>
-              <div className="flex items-center justify-center px-4 pt-1.5 pb-1">
-                <button onClick={() => nav('/')} aria-label="Tekit Sushi"
-                  className="press flex items-center gap-2 min-w-0 active:opacity-80 transition-opacity">
-                  <img src="/logo-light.png" alt="Tekit Sushi" width={34} height={34}
-                    className="w-[34px] h-[34px] object-contain" />
-                  <span className="text-[15px] font-extrabold tracking-[0.08em] whitespace-nowrap">TEKIT SUSHI</span>
-                </button>
-              </div>
-            </div>
-          </div>
-          {/* 2-qator: 3 ustunli grid — chapda til tugmasi, MARKAZDA buyurtma turi,
-              o'ngda tema almashtirgich. Pill ekranning aniq o'rtasida turadi. */}
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center px-4 pt-1 pb-2.5 max-w-[1240px] mx-auto">
-            {/* Chapda til tugmasi: o'ngdagi tema tugmasi bilan bir xil o'lcham/uslub */}
-            <button onClick={() => { haptic(); setLangOpen(true) }} aria-label={t.language} aria-haspopup="dialog"
-              className="press focus-ring w-11 h-11 justify-self-start grid place-items-center rounded-full bg-[var(--hdr-chip)] active:scale-95 transition-transform">
-              <FlagOf l={lang} s={22} />
-            </button>
-            <div className="min-w-0 justify-self-center max-w-full">
-              <button onClick={toggleSel} aria-expanded={selOpen}
-                className="press focus-ring flex items-center gap-1.5 h-10 pl-4 pr-3 rounded-full bg-[var(--hdr-chip)] text-[14px] font-extrabold text-white active:scale-[.97] transition-transform min-w-0 max-w-full">
-                <span className="truncate">{mode === 'delivery' ? t.fcDel : mode === 'pickup' ? t.fcPick : t.orderType}</span>
-                <span className={`transition-transform duration-150 shrink-0 ${selOpen ? 'rotate-90' : ''}`}><IcChevR s={12} /></span>
+            <div className="grid grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pt-2.5 pb-2.5">
+              <button onClick={() => { haptic(); setLangOpen(true) }} aria-label={t.language} aria-haspopup="dialog"
+                className="press focus-ring w-11 h-11 grid place-items-center rounded-full bg-[var(--hdr-chip)] active:scale-95 transition-transform justify-self-start">
+                <FlagOf l={lang} s={22} />
               </button>
-            </div>
-            <div className="justify-self-end"><ThemeToggle variant="header" /></div>
-          </div>
-          {/* Tanlov paneli: OVERLAY — header ostida mutlaq joylashadi, faqat
-              transform/opacity bilan animatsiya qilinadi, header balandligi
-              O'ZGARMAYDI va sahifa qayta joylashmaydi (iOS/Android silliq).
-              Remountsiz: doim DOM'da, visibility/pointer-events bilan boshqariladi. */}
-          <div className={`tk-sel-pop ${selOpen ? 'is-open' : ''} ${selAnim ? 'is-anim' : ''}`}>
-            <div className="px-3 pb-2.5 pt-0.5 max-w-[1240px] mx-auto">
-              <div role="group" aria-label="order-type" className="flex items-center gap-1 rounded-full bg-[var(--hdr-chip)] p-1">
-                {ORDER_MODES.map(m => {
-                  const on = mode === m
-                  return (
-                    <button key={m} aria-pressed={on}
-                      onClick={() => chooseMode(m)}
-                      className={`press focus-ring flex flex-1 items-center justify-center gap-1.5 h-8 rounded-full px-3 text-[12px] font-extrabold whitespace-nowrap transition-colors ${on ? 'bg-[var(--hdr-chip-on)] text-[var(--hdr-chip-on-ink)]' : 'text-white active:bg-white/10'}`}>
-                      {m === 'delivery' ? <IcTruck s={16} /> : <IcStore s={16} />}
-                      {m === 'delivery' ? t.fcDel : t.fcPick}
-                    </button>
-                  )
-                })}
-              </div>
+              <button onClick={() => nav('/')} aria-label="Tekit Sushi"
+                className="press flex items-center justify-center gap-2 min-w-0 active:opacity-80 transition-opacity">
+                <img src="/logo-light.png" alt="Tekit Sushi" width={34} height={34}
+                  className="w-[34px] h-[34px] object-contain" />
+                <span className="text-[15px] font-extrabold tracking-[0.08em] whitespace-nowrap">TEKIT SUSHI</span>
+              </button>
+              <ThemeToggle variant="header" />
             </div>
           </div>
         </header>
       )}
-      <DeliveryModal open={delOpen} onClose={() => setDelOpen(false)} switchTo={() => { setDelOpen(false); setPickOpen(true) }} />
-      <PickupModal open={pickOpen} onClose={() => setPickOpen(false)} switchTo={() => { setPickOpen(false); setDelOpen(true) }} />
       <LangSheet open={langOpen} onClose={() => setLangOpen(false)} />
-      {askOpen && (
-        <InitialChoiceModal
-          open
-          onClose={() => { try { localStorage.setItem('tk-onboarded', '1') } catch {} setAskState(false) }}
-          onPick={(m) => {
-            try { localStorage.setItem('tk-onboarded', '1') } catch {}
-            setAskState(false)
-            // tanlov qilingach mos qadam ochiladi: manzil yoki filial tanlovi
-            if (m === 'delivery') setDelOpen(true); else setPickOpen(true)
-          }}
-        />
-      )}
     </>
   )
 }
@@ -658,11 +538,13 @@ export function CityBanner() {
 }
 
 /* ---------- Bosh sahifa: ixcham qidiruv + kategoriya chiplari (sticky qator ichida) ---------- */
-export function CatalogNav({ q, setQ, chips, active, onSelect }: {
+export function CatalogNav({ q, setQ, chips, active, onSelect, tapSeq = 0 }: {
   q: string; setQ: (s: string) => void
   chips: { id: string; label: string }[]
   active: string | null
   onSelect: (id: string) => void
+  /* Chip bosilganda o'sadigan hisoblagich: strip faqat shunda tekislanadi */
+  tapSeq?: number
 }) {
   const { t } = useStore()
   const [open, setOpen] = useState(false)
@@ -706,24 +588,30 @@ export function CatalogNav({ q, setQ, chips, active, onSelect }: {
   }
   useEffect(() => () => { if (kbT.current) window.clearTimeout(kbT.current); setKb(false) }, [])
 
-  // faol kategoriya stripda ko'rinadigan joyda turadi
+  /* Faol chip FAQAT foydalanuvchi chipta bosganda stripdagi joyiga
+     tekislanadi. Skroll bilan bo'lim almashganda qator UMUMAN siljimaydi:
+     avval har scroll-spy o'zgarishida qator chapga-o'ngga sudralib, chiplar
+     ekrandan uchib ketar va "yo'qolib qolgan" taassurot qoldirar edi
+     (ega qarori 2026-12-08). MUHIM: effect faqat tapSeq ga bog'lanadi —
+     avvalgi versiyada deps da `active` ham bor edi va birinchi tapdan keyin
+     har skroll-spy o'zgarishi qatorni yana siljitardi (ega videoda ko'rgan
+     "ko'chish" aynan shu edi). Faol chip refdan o'qiladi. */
+  const spyActiveRef = useRef<string | null>(null)
+  useEffect(() => { spyActiveRef.current = active })
   useEffect(() => {
-    if (open || !active) return
+    const active = spyActiveRef.current
+    if (open || !active || !tapSeq) return
     const align = () => {
       const strip = stripRef.current
       const el = chipRefs.current[active]
       if (!strip || !el) return
-      // To'g'ri koordinata maydoni: offsetLeft eng yaqin POZITSIYALANGAN ajdodga
-      // (sticky qator) nisbatan bo'ladi va burger+qidiruv kengligini ham sanaydi —
-      // bu ortiqcha skroll va chipning qidiruv ostiga sirg'alib kirishiga sabab
-      // bo'lardi. Chipning strip ICHIDAGI holatini rect orqali hisoblaymiz.
-      // Chip to'liq ko'rinsa qator UMUMAN siljimaydi — skroll davomida qator
-      // foydalanuvchi barmog'i bilan kurashmaydi (jitter yo'q).
+      // Chipning strip ICHIDAGI holati rect orqali o'lchanadi (offsetLeft
+      // pozitsiyalangan ajdodga nisbatan noaniq bo'lishi mumkin).
+      // Chip to'liq ko'rinsa qator UMUMAN siljimaydi — minimal harakat.
       const sr = strip.getBoundingClientRect()
       const er = el.getBoundingClientRect()
       if (er.left >= sr.left + 4 && er.right <= sr.right - 4) return
       const left = er.left - sr.left + strip.scrollLeft
-      // Chipta ko'rinmayotgan tomondan MINIMAL siljish bilan ko'rinadigan qilamiz
       const max = strip.scrollWidth - strip.clientWidth
       const target = er.left < sr.left
         ? Math.max(0, Math.min(left - 12, max))
@@ -733,23 +621,10 @@ export function CatalogNav({ q, setQ, chips, active, onSelect }: {
         strip.scrollTo({ left: target, behavior: reduced ? 'auto' : 'smooth' })
       }
     }
-    // Faol chip o'zgarsa bir zum kutamiz: tez skroll davomida har bo'lim
-    // o'zgarishida qator sudralib yurishi jitter beradi.
-    const t0 = window.setTimeout(align, 180)
-    // Strip va chip o'lchamlari o'zgarsa (shrift yuklanishi, sidebar ochilishi,
-    // oyna kengligi) qayta tekislanadi; shriftlar kech yuksalganda ham joy to'g'ri qoladi.
-    // Sidebar kengligi har kadrda o'zgarganda ResizeObserver har kadrda o'qishni
-    // boshlatmasligi uchun kichik "oxirgi o'zgarishdan keyin" kechikishi bor:
-    // animatsiya tugagach bir marta tekislanadi, har kadrda majburiy layout bo'lmaydi.
-    const strip = stripRef.current
-    if (!strip || typeof ResizeObserver !== 'function') return
-    let t = 0
-    const ro = new ResizeObserver(() => { window.clearTimeout(t); t = window.setTimeout(align, 140) })
-    ro.observe(strip)
-    const chipUnobs = chips.map(c => { const el = chipRefs.current[c.id]; if (el) ro.observe(el) })
-    document.fonts?.ready?.then(align).catch(() => {})
-    return () => { ro.disconnect(); window.clearTimeout(t); window.clearTimeout(t0); void chipUnobs }
-  }, [active, open, chips.length])
+    // Tapdan keyin bir zum: layout joylashgach tekislanadi
+    const t0 = window.setTimeout(align, 120)
+    return () => window.clearTimeout(t0)
+  }, [tapSeq, open, active, chips.length])
 
   return (
     <div>
@@ -771,7 +646,7 @@ export function CatalogNav({ q, setQ, chips, active, onSelect }: {
               {chips.map(c => (
                 <button key={c.id} ref={el => { chipRefs.current[c.id] = el }} role="tab" aria-selected={active === c.id}
                   onClick={() => onSelect(c.id)} tabIndex={open ? -1 : undefined}
-                  className={`press focus-ring flex-none h-[40px] px-4 rounded-full text-[14px] font-bold whitespace-nowrap transition-colors ${active === c.id ? 'bg-[var(--chip-on)] text-[var(--chip-on-ink)]' : 'bg-[var(--soft)] text-[var(--ink2)] hover:text-[var(--ink)]'}`}>
+                  className={`press focus-ring flex-none h-[40px] px-4 rounded-full text-[14px] font-bold whitespace-nowrap ${active === c.id ? 'bg-[var(--chip-on)] text-[var(--chip-on-ink)]' : 'bg-[var(--soft)] text-[var(--ink2)] hover:text-[var(--ink)]'}`}>
                   {c.label}
                 </button>
               ))}
@@ -953,20 +828,20 @@ export function TabBar() {
   const beat = useCartBeat()
   const loc = useLocation().pathname
   if (loc.startsWith('/p/')) return null
+  /* Buyurtma berish (checkout) ham savat oqimining davomi: navbar Savatni faol ko'rsatadi */
+  const active = loc === '/checkout' ? '/cart' : loc
   const tabs = [
     { id: 'home', to: '/', label: t.tabHome, Ico: IcNavHome },
     { id: 'cart', to: '/cart', label: t.tabCart, Ico: () => <IcBag s={23} /> },
     { id: 'orders', to: '/orders', label: t.tabOrders, Ico: IcNavOrders },
     { id: 'profile', to: '/profile', label: t.tabProfile, Ico: IcNavProfile },
   ]
-  const onIdx = tabs.findIndex(tb => loc === tb.to)
+  const onIdx = tabs.findIndex(tb => active === tb.to)
   return (
     <nav className="tk-tabbar lg:hidden" aria-label={t.menuT}>
       <div className="tk-tab-pill">
-        <span className="tk-tab-ind" aria-hidden="true"
-          style={{ transform: `translateX(${Math.max(onIdx, 0) * 100}%)`, opacity: onIdx < 0 ? 0 : 1 }} />
         {tabs.map(({ id, to, label, Ico }) => {
-          const on = loc === to
+          const on = active === to
           return (
             <button key={id} onClick={() => { if (!on) { haptic(); nav(to, { replace: true }) } }}
               aria-current={on ? 'page' : undefined}
@@ -1160,10 +1035,11 @@ export function Sheet({ open, onClose, title, children, foot }: {
     }
   }
 
+  const zSheet = useBackLayer(!!open, onClose)
   if (!open) return null
   const moving = drag || dy > 0
   return createPortal(
-    <div className="fixed inset-0 z-[85]">
+    <div className="fixed inset-0 z-[85]" style={zSheet ? { zIndex: zSheet } : undefined}>
       {/* Fon: bosilgan joydan siljigan holda bo'shlatilsa yopilmaydi (skroll tasodifiy yopilish) */}
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
         onPointerDown={e => { bgDown.current = { x: e.clientX, y: e.clientY } }}
@@ -1323,7 +1199,7 @@ function useProductModal(p: Product | null) {
   const wtxt = p ? (p.weight ? fmtWeight(p.weight) : (p.pcs ? `${p.pcs} ${t.pcs}` : '')) : ''
   // Oziqlik: faqat mavjud qiymatlar, "КБЖУ" sarlavhasiz ixcham qator
   const nutrition = p
-    ? ([[t.nKcal, p.kcal, ''], [t.nProt, p.protein, 'g'], [t.nFat, p.fat, 'g'], [t.nCarb, p.carbs, 'g']] as const)
+    ? ([[t.nKcal, p.kcal, 'kkal'], [t.nProt, p.protein, 'g'], [t.nFat, p.fat, 'g'], [t.nCarb, p.carbs, 'g']] as const)
       .filter(([, v]) => v != null && (v as number) > 0)
     : []
   // Tavsiyalar: faqat real katalog, bir xil kategoriya; hech narsa avtomatik qo'shilmaydi
@@ -1572,20 +1448,19 @@ function RecoRow({ items, compact, onShow, qtyOf, setSel }: { items: Product[]; 
 }
 
 /* ---------- kichik tafsilot popapi: sous/qo'shimcha/tavsiya bosilganda
-   tafsilotlari ko'rsatiladi. Asosiy modal ALMASHTIRILMAYDI. Telegram
-   BackButton avval shu popapni yopadi (miniCloseRef orqali). ---------- */
-let miniCloseRef: (() => void) | null = null
+   tafsilotlari ko'rsatiladi. Asosiy modal ALMASHTIRMAYDI: popap stekning
+   yuqorisiga chiqadi, orqaga tugmasi avval SHU popapni yopadi. ---------- */
 function MiniProduct({ p, onClose, onAddSel }: { p: Product; onClose: () => void; onAddSel?: (q: number) => void }) {
   const { lang, t, add } = useStore()
   const [q, setQ] = useState(1)
+  const zMini = useBackLayer(true, onClose)
   useEffect(() => {
-    miniCloseRef = onClose
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
     document.addEventListener('keydown', onKey, true)
-    return () => { miniCloseRef = null; document.removeEventListener('keydown', onKey, true) }
+    return () => { document.removeEventListener('keydown', onKey, true) }
   }, [onClose])
   return createPortal(
-    <div className="fixed inset-0 z-[60]" onClick={onClose}>
+    <div className="fixed inset-0 z-[60]" style={zMini ? { zIndex: zMini } : undefined} onClick={onClose}>
       <div className="absolute inset-0 bg-black/45" />
       <div className="absolute inset-0 grid place-items-center p-4 pointer-events-none">
         <div onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={pName(p, lang)}
@@ -1662,8 +1537,9 @@ function DesktopProduct({ p, onClose }: { p: Product; onClose: () => void }) {
       try { prevFocus?.focus?.() } catch {}
     }
   }, [onClose])
+  const zDesk = useBackLayer(true, onClose)
   return createPortal(
-    <div className="fixed inset-0 z-[85]">
+    <div className="fixed inset-0 z-[85]" style={zDesk ? { zIndex: zDesk } : undefined}>
       <div className={`absolute inset-0 bg-black/55 transition-opacity duration-300 ${enter ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
       <div className="tk-prodwrap absolute inset-0 grid place-items-center p-6 pointer-events-none">
         <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={pName(p, m.lang)}
@@ -1785,23 +1661,15 @@ function ProductSheetMobile({ p, onClose }: { p: Product; onClose: () => void })
     setDrag(false); setDy(0); setClosing(true)
     window.setTimeout(onClose, 340)
   }
-  /* Telegram qo'llanmasi: popapni X bilan emas, BackButton bilan yopish.
-     Brauzerda avvalgi ko'rinish (X) saqlanadi. */
+  /* Orqaga tugmasi endi markaziy stek orqali: bu varaq stekning yuqorisiga
+     yoziladi va orqaga FAQAT shu varaqni yopadi - sahifa tarixiga tegmaydi,
+     ikki qatlam bir bosishda yopilmaydi. */
   const inTg = hasNativeBack()
   const nav = useNavigate()
   const loc = useLocation()
   const closeRef = useRef<() => void>(doClose)
   closeRef.current = doClose
-  useEffect(() => {
-    const bb = TGA?.BackButton
-    if (!bb?.show) return
-    const go = () => { if (miniCloseRef) { miniCloseRef(); return } closeRef.current() }
-    try { bb.onClick(go); bb.show() } catch {}
-    return () => {
-      try { bb.offClick?.(go); bb.hide() } catch {}
-      if (!TAB_PATHS.includes(loc.pathname)) { try { bb.show() } catch {} }
-    }
-  }, [loc.pathname])
+  const zP = useBackLayer(true, doClose)
   useEffect(() => { reducedMotion.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches }, [])
   useEffect(() => {
     // ochilish animatsiyasida dastak o'rtasi TEPAGA bukiladi, keyin tekislanadi
@@ -1905,7 +1773,7 @@ function ProductSheetMobile({ p, onClose }: { p: Product; onClose: () => void })
     }, 560)
   }
   return createPortal(
-    <div className="fixed inset-0 z-[85]">
+    <div className="fixed inset-0 z-[85]" style={zP ? { zIndex: zP } : undefined}>
       <div
         onPointerDown={e => { bgDown.current = { x: e.clientX, y: e.clientY } }}
         onClick={e => {
@@ -2081,7 +1949,8 @@ export function FloatingCart() {
   const loc = useLocation()
   const beat = useCartBeat()
   const isWide = useIsWide()
-  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout')) return null
+  /* Profil sahifasida suzuvchi tugmalar ortiqcha */
+  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout') || loc.pathname.startsWith('/profile') || loc.pathname.startsWith('/orders')) return null
   return (
     <button onClick={() => { haptic(); if (isWide) { setOrdersPanelOpen(false); setProfilePanelOpen(false); setCartPanelOpen(true) } else nav('/cart') }} aria-label="cart"
       className={`floating-quick relative shrink-0 tk-float-cart cursor-pointer ${isWide ? 'flex items-center h-[var(--float-size)] px-5 gap-2 rounded-full' : 'grid place-items-center w-[var(--float-size)] h-[var(--float-size)] rounded-[18px]'}`}>
@@ -2130,7 +1999,7 @@ export function GiftProgress() {
   const loc = useLocation()
   /* Savat/checkout paneli ochiqligida tugma panel ortida qoladi va bosilmaydi — yashiramiz */
   const panelOpen = useCartPanelOpen()
-  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout') || panelOpen) return null
+  if (loc.pathname.startsWith('/cart') || loc.pathname.startsWith('/checkout') || loc.pathname.startsWith('/profile') || loc.pathname.startsWith('/orders') || panelOpen) return null
   const threshold = deliveryCfg?.threshold || 200000
   const left = Math.max(0, threshold - cartSum)
   const pct = Math.min(1, cartSum / threshold)

@@ -51,7 +51,7 @@ function ExtraSection({ title, items, lang, t }: { title: string; items: Product
 
 export default function Cart({ variant = 'page', onCheckout }: { variant?: 'page' | 'panel'; onCheckout?: () => void }) {
   const panel = variant === 'panel'
-  const { t, lang, cart, setQty, clearCart, openP, myOrders, products, cats, add, mode, pickup, ff, deliveryCfg, user } = useStore()
+  const { t, lang, cart, setQty, clearCart, openP, myOrders, products, cats, add, mode, pickup, ff, deliveryCfg, user, coins } = useStore()
   const nav = useNavigate()
   /* Savat sahifasiga kirganda doim tepadan boshlash. Yon panel (desktop)
      ochilganda esa sahifa o'z joyida qolishi kerak: panel mount bo'lganda
@@ -104,15 +104,24 @@ export default function Cart({ variant = 'page', onCheckout }: { variant?: 'page
     }, 200)
   }
 
-  /* Qoshimchalar: menyu kategoriyalaridan birinchi ikkitasi, savatdagi
-     narsalar takrorlanmaydi (kategoriyalar serverdan/iiko'dan keladi). */
+  /* Qoshimchalar: savatda birinchi Souslar, keyin ichimliklar reklama qilinadi
+     (ega qarori, 2026-12-08); savatdagi narsalar takrorlanmaydi. Kategoriya
+     nomi uch tilda ham moslashtiriladi; topilmasa avvalgi tartib (birinchi
+     ikki kategoriya) ishlaydi. */
   const extras = React.useMemo(() => {
     const inCart = new Set(lines.map(l => l.id))
     const act = products.filter(x => x.active !== false && !inCart.has(x.id))
-    return cats
+    const all = cats
       .map((c: any) => ({ id: c.id, title: (c as any)[lang] || c.uz || c.id, items: act.filter(x => x.cat === c.id) }))
       .filter((s: any) => s.items.length > 0)
-      .slice(0, 2)
+    const pick = (re: RegExp) => all.find((s: any) => re.test(String(s.title).toLowerCase()))
+    const sous = pick(/sous|соус/)
+    const drinks = pick(/ichimlik|напит|drink|suvlar?/)
+    const ordered: any[] = []
+    for (const sec of [sous, drinks]) {
+      if (sec && !ordered.some((o: any) => o.id === sec.id)) ordered.push(sec)
+    }
+    return ordered.length ? ordered : all.slice(0, 2)
   }, [lines, products, cats, lang])
   const hasExtras = extras.some(s => s.items.length > 0)
 
@@ -121,18 +130,24 @@ export default function Cart({ variant = 'page', onCheckout }: { variant?: 'page
       {!panel && <TopBar title={t.tabCart} right={<div />} />}
       {/* Biriktirilgan buyurtma paneli: pastki navbar ustida doim ko'rinadi.
           Jami chapda, tugma o'ngda; mobil uchun (desktopda yon panel bor). */}
+      {/* Brend ko'k bar (qattiq rang, gradientsiz — ega tanlovi 2026-12-08):
+          oq matn, o'ngda oq tugma. */}
       {!panel && lines.length > 0 && (
-        <div className="fixed inset-x-3.5 z-[39] lg:hidden flex items-center justify-between gap-3 rounded-[20px] bg-[var(--sheet)] border border-[var(--line2)] shadow-[0_16px_36px_-14px_rgba(0,0,0,.6)] p-2.5 pl-4"
-          style={{ bottom: 'calc(94px + var(--sab))' }}>
+        <div className="fixed inset-x-3.5 z-[39] lg:hidden flex items-center justify-between gap-3 rounded-[22px] p-2.5 pl-4 text-white"
+          style={{ bottom: 'calc(94px + var(--sab))', background: 'var(--btn)', boxShadow: '0 18px 40px -12px rgba(15,30,154,.55)' }}>
           <div className="min-w-0">
-            <div className="text-[10.5px] font-bold text-[var(--mut2)] leading-tight">{t.total}</div>
-            <div className="text-[15.5px] font-extrabold tabular-nums whitespace-nowrap">
-              {fmt(sum + fee)} <span className="text-[10px] font-bold text-[var(--mut2)]">UZS</span>
+            <div className="text-[10.5px] font-bold leading-tight" style={{ color: 'rgba(255,255,255,.72)' }}>{t.total}</div>
+            <div className="text-[16px] font-extrabold tabular-nums whitespace-nowrap leading-tight">
+              {fmt(sum + fee)} <span className="text-[10px] font-bold" style={{ color: 'rgba(255,255,255,.72)' }}>UZS</span>
             </div>
+            {mode === 'delivery' && fdDone && (
+              <div className="text-[10px] font-bold leading-tight mt-0.5" style={{ color: 'rgba(255,255,255,.82)' }}>{t.fdDone}</div>
+            )}
           </div>
           <button onClick={() => { haptic(); nav('/checkout') }}
-            className="press shrink-0 h-[46px] px-5 rounded-[14px] bg-[var(--btn)] text-[var(--btn-ink)] text-[14.5px] font-extrabold active:scale-[.98] transition-transform">
+            className="press shrink-0 h-[48px] px-5 rounded-[15px] bg-white text-[var(--btn)] text-[14.5px] font-extrabold flex items-center gap-1 active:scale-[.97] transition-transform shadow-[0_6px_16px_-6px_rgba(0,0,0,.35)]">
             {t.checkout}
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
           </button>
         </div>
       )}
@@ -155,11 +170,17 @@ export default function Cart({ variant = 'page', onCheckout }: { variant?: 'page
         </div>
       ) : (
         <>
-          {/* Sarlavha qatori: mahsulot soni chapda, "Tozalash" o'ngda. */}
-          <div className="px-4 mt-4 flex items-center justify-between lg:max-w-[1240px] lg:mx-auto lg:px-0">
-            <div className="text-[13px] font-bold text-[var(--mut2)]">{cartLiveText(t, nItems)}</div>
+          {/* Sarlavha qatori: son chapda yumshoq pillda, "Tozalash" o'ngda
+              chetga bosiladigan pill tugmada (ega tanlovi, 2026-12-08). */}
+          <div className="px-4 mt-4 flex items-center justify-between gap-3 lg:max-w-[1240px] lg:mx-auto lg:px-0">
+            <div className="flex items-center gap-2 min-w-0 h-9 pl-3 pr-3.5 rounded-full bg-navy-soft border border-navy-line">
+              <span className="w-[22px] h-[22px] shrink-0 rounded-full bg-[var(--btn)] text-white text-[11px] font-extrabold grid place-items-center">{nItems}</span>
+              <span className="text-[12.5px] font-bold text-[var(--ink2)] truncate">{cartLiveText(t, nItems)}</span>
+            </div>
             <button onClick={() => { haptic('light'); clearCart() }}
-              className="press text-[12.5px] font-bold text-[var(--mut2)] active:text-red-500">{t.clearCart}</button>
+              className="press shrink-0 flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-[var(--panel)] border border-navy-line text-[12.5px] font-bold text-[var(--mut2)] active:text-red-500 active:border-red-300 transition-colors">
+              <IcBin s={13} />{t.clearCart}
+            </button>
           </div>
           <div className={panel ? '' : 'lg:max-w-[1240px] lg:mx-auto lg:flex lg:gap-8 lg:items-start'}>
           <div className={panel ? 'px-4 mt-3 space-y-2.5' : 'px-4 mt-3 space-y-2.5 lg:flex-1 lg:min-w-0 lg:px-0'}>
@@ -201,6 +222,11 @@ export default function Cart({ variant = 'page', onCheckout }: { variant?: 'page
                 </div>
               </div>
             ))}
+            {lines.length > 0 && coins?.can_spend && (
+              <div className="mt-4 bg-navy-soft border border-navy/20 rounded-[14px] px-3.5 py-2.5 text-[12.5px] font-semibold text-[var(--acc)] leading-snug">
+                {t.coinsCartHint.replace('{n}', fmt(coins.balance))}
+              </div>
+            )}
             {hasExtras && (
               <div className="mt-6 space-y-5">
                 {extras.map(s => <ExtraSection key={s.id} title={s.title} items={s.items} lang={lang} t={t} />)}

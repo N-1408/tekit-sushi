@@ -1,6 +1,6 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useStore, pName } from '../lib/store'
+import { useStore, pName, type Branch } from '../lib/store'
 import { API_BASE, custAddresses, custAddressDel, type CustAddr } from '../lib/api'
 import { fmt } from '../lib/money'
 import { haptic } from '../lib/tg'
@@ -8,12 +8,12 @@ import { TopBar, BigButton, IcTruck, IcCheck, IcPin, IcStore, IcChevR, IcCash, I
 import OtpModal from '../components/OtpModal'
 import MapPicker from '../components/MapPicker'
 import { LoadingScreen } from '../components/status'
-import { PickupModal, pickupSummary, branchLabel } from '../components/Fulfillment'
+import { PickupModal, MapLinksModal, pickupSummary, branchLabel } from '../components/Fulfillment'
 
 const Line = ({ label, children }: any) => <div><div className="text-[13px] font-bold text-[var(--mut2)] mb-1.5">{label}</div>{children}</div>
 
 export default function Checkout({ variant = 'page', onBack, onDone }: { variant?: 'page' | 'panel'; onBack?: () => void; onDone?: () => void }) {
-  const { t, lang, cart, myOrders, setLang, clearCart, user, saveUser, saveMyOrder, refreshOrders, mode, setMode, deliveryCfg, pickup, ff, cust, setCust } = useStore()
+  const { t, lang, cart, myOrders, setLang, clearCart, user, saveUser, saveMyOrder, refreshOrders, mode, setMode, deliveryCfg, pickup, ff, cust, setCust, coins, refreshCoins } = useStore()
   const nav = useNavigate()
   const panel = variant === 'panel'
   const sum = cart.filter(l => l.q > 0).reduce((s, l) => s + l.q * l.price, 0)
@@ -22,12 +22,11 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
   // +998 avtomatik: faqat 9 ta raqam (2 xil kod + 7 raqam) yoziladi
   const digitsOf = (v: string) => { let d = (v || '').replace(/\D/g, ''); if (!d.startsWith('998') && d.length === 9) d = '998' + d; return d.slice(0, 12) }
   const [phoneD, setPhoneD] = React.useState(digitsOf(last?.phone || user?.phone || ''))
-  const fmtPhone = (d: string) => { if (d.startsWith('998')) return [d.slice(0, 3), d.slice(3, 5), d.slice(5, 8), d.slice(8, 10), d.slice(10, 12)].filter(Boolean).join(' '); return [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ') }
+  const fmtNat = (d: string) => [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ')
   const phone9 = (d: string) => (d.length === 12 && d.startsWith('998') ? d.slice(3) : d)
   const okPh = (d: string) => d.length === 9 || (d.length === 12 && d.startsWith('998'))
   const [addr, setAddr] = React.useState(last?.addr || user?.addr || '')
   const [pay, setPay] = React.useState<'cash' | 'online'>('cash')
-  const [changeAmt, setChangeAmt] = React.useState('')
   const [note, setNote] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [err, setErr] = React.useState('')
@@ -37,9 +36,12 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
      avtomatik ravishda Buyurtmalar sahifasiga o'tadi. */
   React.useEffect(() => {
     if (!done) return
+    /* Olib ketishda avtomatik o'tish YO'Q: filial lokatsiyasini ko'rishga
+       vaqt beriladi, "Buyurtmalar" tugmasi o'zi olib boradi. */
+    if (mode === 'pickup') return
     const tm = setTimeout(() => { if (panel && onDone) onDone(); else nav('/orders') }, 2000)
     return () => clearTimeout(tm)
-  }, [done, panel, onDone, nav])
+  }, [done, panel, onDone, nav, mode])
   const [promoCode, setPromoCode] = React.useState('')
   const [promoPct, setPromoPct] = React.useState(0)
   const [promoMsg, setPromoMsg] = React.useState('')
@@ -47,7 +49,12 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
   const [sugs, setSugs] = React.useState<{ label: string; lat: number; lon: number }[]>([])
   const [mapOpen, setMapOpen] = React.useState(false)
   const [pickOpen, setPickOpen] = React.useState(false)
+  const [mapB, setMapB] = React.useState<Branch | null>(null)
+  /* Olib ketish buyurtmasi: muvaffaqiyat ekranida filial lokatsiyasi ko'rsatiladi */
+  const isPick = mode === 'pickup' && !!pickup?.branch
+  const pickupBranch = isPick ? (ff.branches.find(b => b.id === pickup!.branch) || null) : null
   const sugT = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const sugSeq = React.useRef(0)
   const [locBusy, setLocBusy] = React.useState(false)
   const [locMsg, setLocMsg] = React.useState('')
   /* Saqlangan manzillar va manzil tafsilotlari (faqat yetkazib berishda so'raladi) */
@@ -81,6 +88,13 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
   const dFee = mode === 'delivery' ? (sum >= threshold ? 0 : (quote?.fee ?? null)) : 0
   const outside = mode === 'delivery' && !!addr.trim() && quote?.coverage === 'outside'
   const grand = sum - discount + (dFee ?? 0)
+  /* Coinlar: balans 20 000 dan oshsa buyurtmada ishlatiladi (1 coin = 1 so'm).
+     Server ham balans va chegarani qayta tekshiradi — bu faqat UI old ko'rsatkichi. */
+  const coinsBal = coins?.balance || 0
+  const coinMax = Math.min(coinsBal, Math.max(0, grand))
+  const [coinUse, setCoinUse] = React.useState('')
+  const coinsUsed = coins?.can_spend ? Math.min(Math.max(0, parseInt(coinUse.replace(/\D/g, ''), 10) || 0), coinMax) : 0
+  const payable = Math.max(0, grand - coinsUsed)
   const idemRef = React.useRef<string>('')
 
   async function detectLoc() {
@@ -102,13 +116,16 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
     if (sugT.current) clearTimeout(sugT.current)
     const query = v.trim()
     if (query.length < 3) { setSugs([]); return }
+    /* 250ms kutish + navbat raqami: kech qolgan eski javob yangi yozuvni
+       almashtirmasligi uchun (o'zgaruvchan yozishda takliflar doim dolzarb) */
     sugT.current = setTimeout(async () => {
+      const id = ++sugSeq.current
       try {
         const r = await fetch(`${API_BASE}/api/geocode?q=${encodeURIComponent(query)}`)
         const j = await r.json()
-        setSugs(j?.results || [])
-      } catch { setSugs([]) }
-    }, 450)
+        if (id === sugSeq.current) setSugs(j?.results || [])
+      } catch { if (id === sugSeq.current) setSugs([]) }
+    }, 250)
   }
 
   function pickSug(s: { label: string; lat: number; lon: number }) {
@@ -182,8 +199,9 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
           branch: mode === 'pickup' && pickup ? pickup.branch : null,
           when: pickupWhen,
           pay, payment: pay, note,
-          change_amount: pay === 'cash' && changeAmt.replace(/\D/g, '') ? Number(changeAmt.replace(/\D/g, '')) : null,
+          change_amount: null,
           promo: promoPct > 0 ? promoCode : '',
+          coins_to_use: coinsUsed,
           address_id: mode === 'delivery' ? addrId : null,
           addr_details: mode === 'delivery' ? ad : null,
           save_address: mode === 'delivery' && !!cust,
@@ -198,6 +216,9 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
         else if (j?.error === 'when_too_soon' || j?.error === 'when_invalid' || j?.error === 'when_out_of_range') setErr(t.pickExpired)
         else if (j?.error === 'branch_invalid') setErr(t.pickNeed)
         else if (j?.error === 'unavailable_items') setErr(t.orderFail)
+        else if (j?.error === 'coins_locked') setErr(t.coinsErrLocked)
+        else if (j?.error === 'coins_exceed_balance') setErr(t.coinsErrBalance)
+        else if (j?.error === 'coins_need_telegram') setErr(t.coinsErrTg)
         else throw new Error()
       } else {
         const j = await r.json()
@@ -207,7 +228,8 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
           if (w?.openLink) w.openLink(j.pay_url)
           else window.location.href = j.pay_url
         }
-        saveMyOrder({ oid: j.order_id, at: new Date().toISOString(), status: 'new', items, sum: j.grand_total ?? grand, mode, pay, addr: mode === 'delivery' ? addr : branchLabel(t, pickup?.branch, ff.branches, lang), name, phone: '+998' + phone9(phoneD), branch: mode === 'pickup' && pickup ? pickup.branch : null, when: pickupWhen, fee: mode === 'delivery' ? dFee : 0, discount })
+        saveMyOrder({ oid: j.order_id, at: new Date().toISOString(), status: 'new', items, sum: j.grand_total ?? grand, mode, pay, addr: mode === 'delivery' ? addr : branchLabel(t, pickup?.branch, ff.branches, lang), name, phone: '+998' + phone9(phoneD), branch: mode === 'pickup' && pickup ? pickup.branch : null, when: pickupWhen, fee: mode === 'delivery' ? dFee : 0, discount, coinsUsed: typeof j.coins_used === 'number' ? j.coins_used : coinsUsed })
+        refreshCoins()
         clearCart()
         idemRef.current = ''
         setTimeout(refreshOrders, 2500)
@@ -218,7 +240,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
     setBusy(false)
   }
 
-  const chip = (on: boolean) => `press flex-1 flex items-center justify-center py-3 rounded-xl text-[13px] font-bold border transition-all ${on ? 'bg-navy text-white border-navy shadow-[0_4px_12px_-4px_rgba(15,30,154,.4)]' : 'bg-[var(--panel)] text-[var(--ink)] border-[var(--line2)]'}`
+  const chip = (on: boolean) => `press flex-1 flex items-center justify-center py-3 rounded-xl text-[13px] font-bold border transition-all ${on ? 'bg-navy-soft text-[var(--acc)] border-navy/40' : 'bg-[var(--panel)] text-[var(--ink)] border-[var(--line2)]'}`
   const input = "w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium outline-none focus:border-navy focus:ring-2 focus:ring-navy/10 placeholder:text-[var(--mut2)]"
 
   return (
@@ -232,7 +254,20 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
           <h2 className="mt-4 text-[20px] font-extrabold">{t.orderPlaced}</h2>
           <p className="mt-1.5 text-[13.5px] text-[var(--mut2)] font-medium">{t.orderPlacedSub}</p>
           <div className="mt-4 inline-block bg-[var(--panel)] border border-navy-line rounded-xl px-4 py-2.5 text-[14px] font-extrabold">#{done.oid}</div>
+          {pickupBranch && (
+            <button onClick={() => { haptic('light'); setMapB(pickupBranch) }}
+              className="press focus-ring mt-4 flex w-full items-center gap-3.5 px-4 py-4 rounded-2xl bg-[var(--panel)] border border-[var(--line2)] text-left active:scale-[.99] transition-colors">
+              <span className="w-11 h-11 rounded-xl bg-[var(--acc-soft15)] text-[var(--acc)] grid place-items-center shrink-0"><IcStore s={19} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="text-[11.5px] font-extrabold uppercase tracking-wide text-[var(--mut2)] block">{t.pickBranch}</span>
+                <span className="text-[15px] font-extrabold text-[var(--ink)] leading-tight block">{(pickupBranch.name as any)[lang] || pickupBranch.name.uz}</span>
+                {pickupBranch.address && <span className="text-[12.5px] font-semibold text-[var(--mut2)] mt-0.5 block">{pickupBranch.address}</span>}
+                <span className="text-[12.5px] font-extrabold text-[var(--acc)] mt-1.5 flex items-center gap-1.5"><IcPin s={14} /> {t.mapOpen}</span>
+              </span>
+            </button>
+          )}
           <div className="mt-6"><BigButton onClick={() => { if (panel && onDone) onDone(); else nav('/orders') }}>{t.tabOrders}</BigButton></div>
+          <MapLinksModal branch={mapB} onClose={() => setMapB(null)} />
         </div>
       ) : (
         <>
@@ -241,15 +276,19 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
             <Line label={t.contactInfo}>
               <div className="flex flex-wrap gap-2">
                 <input className={input + ' flex-1 min-w-[168px]'} value={name} onChange={e => setName(e.target.value)} placeholder={t.namePh} />
-                <input className={input + ' flex-1 min-w-[168px]'} type="tel" inputMode="numeric" autoComplete="tel-national"
-                  value={fmtPhone(phoneD)} onChange={e => setPhoneD(e.target.value.replace(/\D/g, '').slice(0, 12))} placeholder="998 90 123 45 67" />
+                <div className={input + ' flex-1 min-w-[168px] flex items-center gap-2'}>
+                  <span className="text-[14.5px] font-extrabold text-[var(--acc)] shrink-0">+998</span>
+                  <span className="w-px h-5 bg-[var(--line2)] shrink-0" aria-hidden="true" />
+                  <input className="flex-1 min-w-0 bg-transparent outline-none text-[14px] font-medium" type="tel" inputMode="numeric" autoComplete="tel-national"
+                    value={fmtNat(phone9(phoneD))} onChange={e => { let r = e.target.value.replace(/\D/g, ''); if (r.startsWith('998')) r = r.slice(3); setPhoneD(r.slice(0, 9)) }} placeholder="90 123 45 67" />
+                </div>
               </div>
             </Line>
 
             <Line label={t.howGet}>
               <div className="flex gap-2">
-                <button className={chip(mode === 'delivery')} onClick={() => { if (user?.addr) setMode('delivery'); else setMapOpen(true); haptic() }}>{t.deliveryMode}</button>
-                <button className={chip(mode === 'pickup')} onClick={() => { setPickOpen(true); haptic() }}>{t.pickup}</button>
+                <button className={chip(mode === 'delivery')} onClick={() => { if (user?.addr) setMode('delivery'); else setMapOpen(true); haptic() }}><span className="inline-flex items-center gap-1.5"><IcTruck s={15} />{t.deliveryMode}</span></button>
+                <button className={chip(mode === 'pickup')} onClick={() => { setPickOpen(true); haptic() }}><span className="inline-flex items-center gap-1.5"><IcStore s={15} />{t.pickup}</span></button>
               </div>
             </Line>
 
@@ -345,11 +384,8 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
                 <div className="mt-2.5 bg-navy-soft rounded-xl px-3 py-2.5 text-[13px] font-semibold text-[var(--acc)] leading-snug">{t.payOnlineHint}</div>
               )}
               {pay === 'cash' && mode === 'delivery' && (
-                <div className="mt-2.5 space-y-2.5">
+                <div className="mt-2.5">
                   <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 text-[13.5px] font-semibold text-amber-800 leading-snug">{t.cashWarn}</div>
-                  <input className={input} value={changeAmt} onChange={e => setChangeAmt(e.target.value.replace(/[^0-9 ]/g, ''))}
-                    placeholder={t.changePlaceholder} inputMode="numeric" />
-                  <div className="text-[12.5px] font-semibold text-[var(--mut2)] -mt-1.5">{t.changeLabel} · {t.changeHint}</div>
                 </div>
               )}
                           </Line>
@@ -362,10 +398,28 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
               </div>
               {promoMsg && <div className={`text-[13px] font-bold mt-1.5 ${promoPct > 0 ? 'text-emerald-600' : 'text-[var(--mut2)]'}`}>{promoMsg}</div>}
             </Line>
+            {coins && coinsBal > 0 && (
+              <Line label={t.coinsUseTitle}>
+                {coins.can_spend ? (
+                  <>
+                    <div className="flex gap-2">
+                      <input className={input + ' flex-1'} inputMode="numeric" value={coinUse}
+                        onChange={(e) => { setCoinUse(e.target.value.replace(/\D/g, '').slice(0, 7)); haptic('light') }}
+                        placeholder={t.coinsUsePh} />
+                      <button type="button" onClick={() => { setCoinUse(String(coinMax)); haptic('light') }}
+                        className="press px-5 rounded-xl bg-navy text-white text-[13px] font-bold shrink-0">{t.coinsAll}</button>
+                    </div>
+                    <div className="text-[12.5px] font-semibold text-[var(--mut2)] mt-1.5">{t.coinsBalanceLabel}: {fmt(coinsBal)} coin</div>
+                  </>
+                ) : (
+                  <div className="bg-navy-soft rounded-xl px-3 py-2.5 text-[13px] font-semibold text-[var(--acc)] leading-snug">{t.coinsLockedHint} · {t.coinsBalanceLabel}: {fmt(coinsBal)} coin</div>
+                )}
+              </Line>
+            )}
             <Line label={<label htmlFor="tk-note" className="cursor-text select-none">{t.comment}</label>}><input id="tk-note" className={input} value={note} onChange={e => setNote(e.target.value)} placeholder={mode === 'pickup' ? t.commentPhPickup : t.commentPh} /></Line>
 
           </div>
-            <div className={panel ? 'px-4' : 'lg:w-[400px] lg:shrink-0 lg:sticky lg:top-4 lg:px-4 lg:mt-4'}>
+            <div className={panel ? 'px-4' : 'px-4 lg:w-[400px] lg:shrink-0 lg:sticky lg:top-4 lg:px-4 lg:mt-4'}>
             <div className={panel ? 'mt-7 pt-6 border-t border-[var(--line)]' : 'mt-7 pt-6 border-t border-[var(--line)] lg:hidden'} aria-hidden="true" />
             <div className="bg-[var(--panel)] border border-navy-line rounded-[18px] p-4">
               {mode && (
@@ -401,14 +455,18 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
                 </div>
               </>)}
               {discount > 0 && <div className="flex justify-between text-[13.5px] font-semibold text-[var(--mut2)] mt-2"><span>{t.promo} ({promoCode})</span><span className="text-emerald-600 font-bold">−{fmt(discount)} UZS</span></div>}
+              {coinsUsed > 0 && <div className="flex justify-between text-[13.5px] font-semibold text-[var(--mut2)] mt-2"><span>{t.coinsUseTitle}</span><span className="text-emerald-600 font-bold">−{fmt(coinsUsed)} coin</span></div>}
               <div className="h-px bg-navy-line my-3" />
-              <div className="flex justify-between text-[17px] font-extrabold"><span>{t.total}</span><span>{fmt(grand)} UZS</span></div>
+              <div className="flex justify-between text-[17px] font-extrabold"><span>{t.total}</span><span>{fmt(payable)} UZS</span></div>
             </div>
 
             {outside && <div className="mt-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-[13.5px] font-semibold text-[var(--ink)] leading-snug">{t.delCoverageOut}</div>}
             {err && <div className="text-[14px] font-bold text-red-500 text-center">{err}</div>}
           <div className={panel ? 'px-4 mt-5' : 'px-4 mt-5 lg:px-0'}>
-            <BigButton disabled={!valid || busy} onClick={submit}>{busy ? '…' : t.confirmOrder}</BigButton>
+            <button disabled={!valid || busy} onClick={submit}
+              className="press focus-ring w-full py-4 rounded-2xl bg-navy text-white text-[16px] font-extrabold flex items-center justify-center disabled:opacity-40 active:scale-[.99] transition-transform shadow-[0_10px_22px_-8px_rgba(15,30,154,.6)]">
+              {busy ? '…' : t.confirmOrder}
+            </button>
           </div>
           </div>
           </div>

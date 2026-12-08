@@ -1,6 +1,7 @@
 import { getPool } from './_db.js';
 import { cors } from './_verify.js';
 import { checkDeliveryWebhookSecret } from './_delivery.js';
+import { onOrderDone, onOrderCancelled } from './_coins.js';
 
 // Millennium (Taxi-Master) holat webhooki.
 // Shartnoma (2026-12-05, Millenniumning postman namunasi):
@@ -80,6 +81,12 @@ export const deliveryHandler = async (req, res) => {
               status_at = now(), delivery_data = $4::jsonb
          WHERE id = $1`,
       [row.id, m.delivery, m.order, JSON.stringify(b)]);
+    // Coinlar va fikr-mulohaza: done — coin yig'ish + baholash so'rovi,
+    // cancelled — ishlatilgan coinlarni qaytarish (har biri bir marta bajariladi).
+    try {
+      if (m.order === 'done') void onOrderDone(P, row.id).catch((ce) => console.error('order lifecycle', ce?.message));
+      if (m.order === 'cancelled') void onOrderCancelled(P, row.id).catch((ce) => console.error('order lifecycle', ce?.message));
+    } catch {}
     return res.status(200).json({ ok: true });
   } catch (e) {
     console.error('delivery webhook', e?.message);

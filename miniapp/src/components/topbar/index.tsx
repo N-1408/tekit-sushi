@@ -1,7 +1,8 @@
 import React from 'react'
 import { useLocation } from 'react-router-dom'
 import { useStore } from '../../lib/store'
-import { useNativeBack, tgUser, hasNativeBack } from "../../lib/tg"
+import { tgUser, hasNativeBack } from "../../lib/tg"
+import { setPageBack } from "../../lib/backstack"
 import { BrandLogo } from './brand-logo'
 
 /* ---------- yuqori panel: BARCHA ekranlarning umumiy sarlavhasi.
@@ -35,10 +36,16 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
      Telegramning native BackButton o'zi ishlaydi (useNativeBack). */
   const isInner = !!title && !TAB_PATHS.includes(loc.pathname)
   const browserBack = isInner && !hasNativeBack()
-  useNativeBack(!!title && !TAB_PATHS.includes(loc.pathname))
+  /* Sahifa darajasidagi orqaga: markaziy stek BO'SH bo'lgandagina ishlaydi
+     (stekda modal/varaq bo'lsa, orqaga avval uni yopadi). */
+  React.useEffect(() => {
+    const inner = !!title && !TAB_PATHS.includes(loc.pathname)
+    setPageBack(inner && hasNativeBack() ? () => history.back() : null)
+    return () => setPageBack(null)
+  }, [title, loc.pathname])
   const inner = (
-    <div className="text-[var(--ink)] border-b border-[var(--line)]">
-      <div className="max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 py-2">
+    <div className={`text-[var(--ink)] ${flat ? 'border-b border-[var(--line)]' : ''}`}>
+      <div className={`max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 ${title ? 'min-h-[40px]' : 'pt-1 pb-2'}`}>
         {title ? (
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 w-full">
             {browserBack ? (
@@ -47,7 +54,7 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
               </button>
             ) : <div />}
-            <div className="text-[16px] font-extrabold text-center truncate">{title}</div>
+            <div className="text-[20px] font-extrabold text-center truncate leading-tight">{title}</div>
             <div className="flex items-center justify-end gap-2">{right || null}</div>
           </div>
         ) : (
@@ -63,5 +70,13 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
     </div>
   )
   if (flat) return inner
-  return <header className="sticky top-0 z-30 tk-topbar-blue" style={{ paddingTop: 'calc(6px + var(--sat))' }}>{inner}</header>
+  return <header className="sticky top-0 z-30 tk-topbar-blue" style={{
+    /* Sarlavhali sahifa: sarlavha Telegram native tugmalari orasida
+       (markazda). Sarlavhasiz (bosh menyu): kontent tugmalar OSTIDA. */
+    paddingTop: title ? 'calc(var(--hdr-title-top, 0px) + 4px)' : 'calc(2px + var(--sat))',
+    /* Text ko'k blokning ANIQ o'rtasida: pastgi ko'k masofa tepadagi
+       bilan bir xil (paddingBottom = paddingTop). */
+    paddingBottom: title ? 'calc(var(--hdr-title-top, 0px) + 4px)' : undefined,
+    borderRadius: '0 0 50% 50% / 0 0 20px 20px',
+  }}>{inner}</header>
 }

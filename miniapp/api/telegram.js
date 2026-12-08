@@ -1,4 +1,5 @@
 import { getPool } from './_db.js';
+import { ensureCoinsSchema, setFeedbackState, clearFeedbackState, getFeedbackState } from './_coins.js';
 import { safeEqual } from './_verify.js';
 const TOKEN = process.env.BOT_TOKEN || '';
 const WEBAPP_URL = process.env.WEBAPP_URL || 'https://app.tekit.uz/';
@@ -11,15 +12,11 @@ const T = {
     askContact: (n) => `📱 <b>${n}</b>, buyurtmani tez rasmiylashtirish uchun raqamingizni ulashing.\n\nBosing — raqamingizni o'zimiz olamiz, hech narsa yozib qolmaysiz 👇`,
     skip: 'Keyinroq 👋',
     contactBtn: '📱 Raqamni ulashish',
-    welcome: (n) =>
-      `🍣 <b>${n}, tanishganimizdan xursandmiz!</b>\n\n` +
-      `Sentimental gap yo'q: bir marta tatib ko'rsang, muntazam mijozga aylanasan 😉\n\n` +
-      `🥇 <i>Bizning lososimiz bilan munosabat jiddiy va uzoq muddatli.</i>\n` +
-      `🥢 <i>Rollar pishgan vaqtda sevgi ham pishadi.</i>\n` +
-      `🍚 <i>Bir dona sushi — ming sari hikoya.</i>\n\n` +
-      `🛵 Yetkazish: 30–45 daqiqa ichida, issiq va toza\n` +
-      `👨‍🍳 Har bir set qo'lda, buyurtma olganda tayyorlanadi\n\n` +
-      `Menyuni oching va o'zingizni mukofotlang 🎁`,
+    welcome: () =>
+      `🐳 <b>TEKIT SUSHI</b>ga xush kelibsiz!\n\n` +
+      `🥢 Menyuda yangi pishirilgan rollar, setlar va ichimliklar bor.\n` +
+      `🛵 Yetkazish: 30–45 daqiqa ichida, issiq va toza.\n\n` +
+      `Yoqimli ishtaha! 🍣`,
     menuBtn: '🍱 Menyuni ochish',
     revInvite: '🙏 Salom! Taom qanday chiqdi? Pastdagi tugma bilan bir daqiqada fikr qoldiring.',
     revBtn: '⭐ Fikr qoldirish',
@@ -35,6 +32,12 @@ const T = {
     delAsk3: "⚠️ Oxirgi ogohlantirish: bundan keyin hisobingizni tiklab bo'lmaydi. Rosdan o'chirasizmi?",
     delBtn: "🗑 Ha, o'chirish",
     delGone: "✅ Hisobingiz o'chirildi. Qayta boshlash uchun /start yuboring.",
+    fbAskComment: 'Rahmat! Izoh ham yozmoqchimisiz? Fikringiz bizga juda muhim.',
+    fbWrite: 'Izoh yozish',
+    fbSkip: "O'tkazib yuborish",
+    fbCommentHint: 'Izohingizni yozing — nima yoqdi yoki nima yaxshilanishi mumkin?',
+    fbSaved: 'Fikringiz uchun katta rahmat! Keyingi buyurtmada yana kutamiz.',
+    fbAlready: 'Bu buyurtma allaqachon baholangan.',
   },
   ru: {
     hello: (n) => `👋 Здравствуйте, <b>${n}</b>!\n\nДобро пожаловать в <b>Tekit Sushi</b>!\n\nСначала выберите язык 👇`,
@@ -42,15 +45,11 @@ const T = {
     askContact: (n) => `📱 <b>${n}</b>, чтобы оформить заказ быстро, поделитесь номером телефона.\n\nНажмите кнопку — номер возьмём сами, писать ничего не нужно 👇`,
     skip: 'Позже 👋',
     contactBtn: '📱 Поделиться номером',
-    welcome: (n) =>
-      `🍣 <b>${n}, рад знакомству!</b>\n\n` +
-      `Сентиментов нет: попробуете один раз — станете постоянным гостем 😉\n\n` +
-      `🥇 <i>Наши отношения с лососем — серьёзные и долгосрочные.</i>\n` +
-      `🥢 <i>Роллы готовятся — и любовь созревает.</i>\n` +
-      `🍚 <i>Одна порция суши — тысяча историй.</i>\n\n` +
-      `🛵 Доставка: 30–45 минут, горячей и аккуратно\n` +
-      `👨‍🍳 Каждый сет готовится вручную после заказа\n\n` +
-      `Открывайте меню и побалуйте себя 🎁`,
+    welcome: () =>
+      `🐳 Добро пожаловать в <b>TEKIT SUSHI</b>!\n\n` +
+      `🥢 В меню — свежие роллы, сеты и напитки.\n` +
+      `🛵 Доставка: 30–45 минут, горячей и аккуратно.\n\n` +
+      `Приятного аппетита! 🍣`,
     menuBtn: '🍱 Открыть меню',
     revInvite: '🙏 Привет! Как вам заказ? Оставьте отзыв за минуту по кнопке ниже.',
     revBtn: '⭐ Оставить отзыв',
@@ -66,6 +65,12 @@ const T = {
     delAsk3: '⚠️ Последнее предупреждение: после этого восстановить аккаунт будет нельзя. Удаляем?',
     delBtn: '🗑 Да, удалить',
     delGone: '✅ Ваш аккаунт удалён. Чтобы начать заново, отправьте /start.',
+    fbAskComment: 'Спасибо! Хотите оставить комментарий? Ваше мнение очень важно для нас.',
+    fbWrite: 'Написать отзыв',
+    fbSkip: 'Пропустить',
+    fbCommentHint: 'Напишите отзыв — что понравилось или что можно улучшить?',
+    fbSaved: 'Большое спасибо за отзыв! Ждём вас снова.',
+    fbAlready: 'Этот заказ уже оценён.',
   },
   en: {
     hello: (n) => `👋 Hello, <b>${n}</b>!\n\nWelcome to <b>Tekit Sushi</b>!\n\nFirst, pick your language 👇`,
@@ -73,15 +78,11 @@ const T = {
     askContact: (n) => `📱 <b>${n}</b>, to make checkout quick, please share your phone number.\n\nOne tap — we'll grab the number ourselves, nothing to type 👇`,
     skip: 'Later 👋',
     contactBtn: '📱 Share number',
-    welcome: (n) =>
-      `🍣 <b>${n}, great to meet you!</b>\n\n` +
-      `No sentimental fluff: try us once and you're a regular 😉\n\n` +
-      `🥇 <i>Our relationship with salmon is serious and long-term.</i>\n` +
-      `🥢 <i>While the rolls set, the love sets too.</i>\n` +
-      `🍚 <i>One piece of sushi, a thousand stories.</i>\n\n` +
-      `🛵 Delivery: 30–45 minutes, hot and neat\n` +
-      `👨‍🍳 Every set is made by hand, after you order\n\n` +
-      `Open the menu and treat yourself 🎁`,
+    welcome: () =>
+      `🐳 Welcome to <b>TEKIT SUSHI</b>!\n\n` +
+      `🥢 On the menu — freshly made rolls, sets and drinks.\n` +
+      `🛵 Delivery: 30–45 minutes, hot and neat.\n\n` +
+      `Enjoy! 🍣`,
     menuBtn: '🍱 Open the menu',
     revInvite: '🙏 Hi! How was your order? Leave a quick review with the button below.',
     revBtn: '⭐ Leave a review',
@@ -97,6 +98,12 @@ const T = {
     delAsk3: '⚠️ Final warning: after this the account cannot be restored. Delete it?',
     delBtn: '🗑 Yes, delete',
     delGone: '✅ Your account has been deleted. Send /start to start over.',
+    fbAskComment: 'Thanks! Want to leave a comment? Your feedback means a lot to us.',
+    fbWrite: 'Write a review',
+    fbSkip: 'Skip',
+    fbCommentHint: 'Type your review — what you liked or what we can improve.',
+    fbSaved: 'Thanks a lot for your feedback! See you next time.',
+    fbAlready: 'This order has already been rated.',
   },
 };
 const t = (u) => T[u?.lang] || T.uz;
@@ -146,6 +153,9 @@ const upsertUser = async (id, name, username, fields = {}) => {
 async function handleUpdate(u) {
   if (u.message) {
     const m = u.message, from = m.from || {}, chat = m.chat || {};
+    /* Buyruq kelsa 'izoh kutilmoqda' holati bekor qilinadi (foydalanuvchi
+       boshqa narsa bilan band bo'ldi — keyingi matn izoh sifatida olinmaydi). */
+    if (m.text && m.text.startsWith('/')) void clearFeedbackState(getPool(), from.id);
     if (m.text && (m.text === '/start' || m.text.startsWith('/start '))) {
       /* QR sharh havolasi: /start rev_XXXXXX → sharh ekranini ochadigan tugma */
       const pay = m.text.split(/\s+/).slice(1).join(' ').trim();
@@ -162,16 +172,16 @@ async function handleUpdate(u) {
         const url = WEBAPP_URL.replace(/\/?$/, '/') + 'review';
         return api('sendMessage', { chat_id: chat.id, text: tr.revInvite, reply_markup: { inline_keyboard: [[{ text: tr.revBtn, web_app: { url } }]] } });
       }
+      /* Ega qarori (2026-12-08): oddiy /start faqat welcome xabar + "Menyuni ochish"
+         tugmasi. Boshqa savol yo'q: til SUKRAYLIK o'zbekcha (ilovada
+         almashtiriladi), telefon ilovada OTP orqali olinadi. */
       const dbUser = await getUser(from.id);
-      const tr = t(dbUser);
-      await upsertUser(from.id, from.first_name || 'Siz', from.username);
+      const lang = (dbUser && dbUser.lang) ? dbUser.lang : 'uz';
       if (!dbUser || !dbUser.lang) {
-        return api('sendMessage', { chat_id: chat.id, text: tr.hello(from.first_name ?? 'Siz'), parse_mode: 'HTML', reply_markup: langKeyboard() });
+        await upsertUser(from.id, from.first_name || 'Siz', from.username, { lang: 'uz' }).catch(() => {});
       }
-      if (!dbUser.phone) {
-        return api('sendMessage', { chat_id: chat.id, text: tr.askContact(from.first_name ?? 'Siz'), parse_mode: 'HTML', reply_markup: contactKeyboard(tr) });
-      }
-      return api('sendMessage', { chat_id: chat.id, text: tr.welcome(from.first_name ?? 'Siz'), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
+      const tr = T[lang] || T.uz;
+      return api('sendMessage', { chat_id: chat.id, text: tr.welcome(), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
     }
     if (m.text && m.text.startsWith('/admin')) {
       del(chat.id, m.message_id);
@@ -204,11 +214,32 @@ async function handleUpdate(u) {
       return api('sendMessage', { chat_id: chat.id, text: tr.delAsk1,
         reply_markup: { inline_keyboard: [[{ text: tr.delBtn, callback_data: 'delacc:1' }]] } });
     }
+    /* Fikr-mulohaza izohi: bot baholash so'rab, izoh kutyaptir bo'lsa,
+       keyingi oddiy matn xabari o'sha buyurtma izohi sifatida saqlanadi. */
+    if (m.text && !m.text.startsWith('/')) {
+      const p = getPool();
+      if (p) {
+        const st = await getFeedbackState(p, from.id);
+        if (st && st.state === 'fb_comment') {
+          const oid = Number(st.data && st.data.order_id);
+          await clearFeedbackState(p, from.id);
+          const tr = t(await getUser(from.id));
+          if (oid) {
+            try {
+              await p.query(
+                'UPDATE feedback SET comment = $2 WHERE order_id = $1 AND tg_user_id = $3 AND comment IS NULL',
+                [oid, String(m.text).trim().slice(0, 500), from.id]);
+            } catch (fe) { console.error('feedback comment', fe?.message); }
+            return api('sendMessage', { chat_id: chat.id, text: tr.fbSaved });
+          }
+        }
+      }
+    }
     if (m.text) {
       const skips = Object.values(T).map((l) => l.skip);
       if (skips.includes(m.text)) {
         const tr = t(await getUser(from.id));
-        return api('sendMessage', { chat_id: chat.id, text: tr.welcome(from.first_name ?? 'Siz'), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
+        return api('sendMessage', { chat_id: chat.id, text: tr.welcome(), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
       }
     }
     if (m.contact && m.contact.phone_number && (!m.contact.user_id || m.contact.user_id === from.id)) {
@@ -255,7 +286,7 @@ async function handleUpdate(u) {
       await upsertUser(from.id, from.first_name, from.username, { lang });
       try { await api('editMessageReplyMarkup', { chat_id: chat.id, message_id: cq.message.message_id }); } catch {}
       const tr = T[lang];
-      return api('sendMessage', { chat_id: chat.id, text: tr.askContact(from.first_name ?? 'Siz'), parse_mode: 'HTML', reply_markup: contactKeyboard(tr) });
+      return api('sendMessage', { chat_id: chat.id, text: tr.welcome(), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
     }
     if (/^delacc:[123]$/.test(data)) {
       const n = Number(data.slice(7));
@@ -291,9 +322,44 @@ async function handleUpdate(u) {
       try { await api('editMessageText', { chat_id: chat.id, message_id: cq.message?.message_id, text: tr.delGone }); } catch {}
       return;
     }
+    /* Fikr-mulohaza: yulduzcha baholash (1-5), keyin izoh so'raladi.
+       Har buyurtmaga bir marta: feedback.order_id UNIQUE qo'riqlaydi. */
+    const fbRate = data.match(/^fb:rate:(\d+):([1-5])$/);
+    if (fbRate) {
+      const oid = Number(fbRate[1]), n = Number(fbRate[2]);
+      const p = getPool();
+      const tr = t(await getUser(from.id));
+      if (!p) return;
+      try { await ensureCoinsSchema(); } catch {}
+      const own = await p.query('SELECT 1 FROM orders WHERE id = $1 AND tg_user_id = $2', [oid, from.id]);
+      if (!own.rows.length) return;
+      try { await api('editMessageReplyMarkup', { chat_id: chat.id, message_id: cq.message && cq.message.message_id }); } catch {}
+      const ins = await p.query(
+        'INSERT INTO feedback (order_id, tg_user_id, rating) VALUES ($1, $2, $3) ON CONFLICT (order_id) DO NOTHING RETURNING id',
+        [oid, from.id, n]);
+      if (!ins.rows.length) return api('sendMessage', { chat_id: chat.id, text: tr.fbAlready });
+      return api('sendMessage', {
+        chat_id: chat.id, text: tr.fbAskComment,
+        reply_markup: { inline_keyboard: [[
+          { text: tr.fbWrite, callback_data: `fb:write:${oid}` },
+          { text: tr.fbSkip, callback_data: `fb:skip:${oid}` },
+        ]] },
+      });
+    }
+    const fbStep = data.match(/^fb:(write|skip):(\d+)$/);
+    if (fbStep) {
+      const p = getPool();
+      const tr = t(await getUser(from.id));
+      if (fbStep[1] === 'write') {
+        if (p) await setFeedbackState(p, from.id, 'fb_comment', { order_id: Number(fbStep[2]) });
+        return api('sendMessage', { chat_id: chat.id, text: tr.fbCommentHint });
+      }
+      if (p) void clearFeedbackState(p, from.id);
+      return api('sendMessage', { chat_id: chat.id, text: tr.fbSaved });
+    }
     if (data === 'skip') {
       const tr = t(await getUser(from.id));
-      return api('sendMessage', { chat_id: chat.id, text: tr.welcome(from.first_name ?? 'Siz'), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
+      return api('sendMessage', { chat_id: chat.id, text: tr.welcome(), parse_mode: 'HTML', reply_markup: menuKeyboard(tr) });
     }
   }
 }

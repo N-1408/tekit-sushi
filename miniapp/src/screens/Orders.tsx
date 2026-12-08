@@ -2,7 +2,8 @@ import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore, type MyOrder } from '../lib/store'
 import { fmt } from '../lib/money'
-import { TopBar, Empty, BigButton, IcNavOrders, IcTruck, setOrdersPanelOpen } from '../components/ui'
+import { TopBar, Empty, BigButton, IcNavOrders, IcTruck, IcStar, setOrdersPanelOpen } from '../components/ui'
+import RateModal, { RateBadge } from '../components/RateOrder'
 import { haptic } from '../lib/tg'
 import { branchLabel, pickupWhenText } from '../components/Fulfillment'
 
@@ -87,6 +88,15 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
   const act = myOrders.filter(o => ACTIVE.includes(o.status))
   const arc = myOrders.filter(o => ARCHIVE.includes(o.status))
   const [view, setView] = React.useState<'active' | 'archive'>('active')
+  const [rateFor, setRateFor] = React.useState<MyOrder | null>(null)
+  const manual = React.useRef(false)
+  /* Faollar bo'sh, arxivda buyurtma bor bo'lsa: foydalanuvchi hali tanlamagan
+     bo'lsa arxivni ko'rsatamiz (bo'sh ekranda qoldirmaymiz). */
+  React.useEffect(() => {
+    if (manual.current || !ordersLoaded) return
+    const hasActive = myOrders.some(o => ACTIVE.includes(o.status))
+    if (!hasActive && myOrders.some(o => ARCHIVE.includes(o.status))) setView('archive')
+  }, [ordersLoaded, myOrders])
 
   const ActiveCard = ({ o }: { o: MyOrder }) => {
     const shown = o.items.slice(0, 3)
@@ -123,9 +133,15 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
         </div>
         <div className="h-px bg-navy-line my-3" />
         <div className="flex justify-between items-center">
-          <span className="text-[11.5px] font-semibold text-[var(--mut2)]">{o.items.length} {itemsWord(o.items.length, t)}</span>
-          <span className="text-[16px] font-extrabold">{fmt(o.sum)} UZS</span>
+          <span className="text-[11.5px] font-semibold text-[var(--mut2)]">
+            {o.items.length} {itemsWord(o.items.length, t)}
+            {o.coinsUsed ? ` · −${fmt(o.coinsUsed)} coin` : ''}
+          </span>
+          <span className="text-[16px] font-extrabold">{fmt(o.sum - (o.coinsUsed || 0))} UZS</span>
         </div>
+        {o.coinsEarned && o.status === 'done' && (
+          <div className="mt-1 text-right text-[11.5px] font-bold text-emerald-600">+{fmt(o.coinsEarned)} {t.ordCoinsEarned}</div>
+        )}
       </div>
     )
   }
@@ -155,26 +171,44 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
       </div>
       <div className="h-px bg-navy-line my-3" />
       <div className="flex justify-between items-center">
-        <span className="text-[11.5px] font-semibold text-[var(--mut2)]">{o.items.length} {itemsWord(o.items.length, t)}</span>
-        <span className="text-[16px] font-extrabold">{fmt(o.sum)} UZS</span>
+        <span className="text-[11.5px] font-semibold text-[var(--mut2)]">
+          {o.items.length} {itemsWord(o.items.length, t)}
+          {o.coinsUsed ? ` · −${fmt(o.coinsUsed)} coin` : ''}
+        </span>
+        <span className="text-[16px] font-extrabold">{fmt(o.sum - (o.coinsUsed || 0))} UZS</span>
       </div>
+      {o.status === 'done' && (
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          <span className="text-[11.5px] font-bold text-emerald-600">{o.coinsEarned ? `+${fmt(o.coinsEarned)} ${t.ordCoinsEarned}` : ''}</span>
+          {o.rated
+            ? <RateBadge rating={o.myRating || 5} />
+            : (
+              <button onClick={() => { haptic(); setRateFor(o) }}
+                className="press h-8 shrink-0 px-4 rounded-full bg-[var(--btn)] text-white text-[12px] font-extrabold flex items-center gap-1.5 active:scale-[.97] transition-transform">
+                <IcStar s={12} />
+                {t.rateBtn}
+              </button>
+            )}
+        </div>
+      )}
     </div>
   )
 
   return (
-    <div className={panel ? 'pb-4' : 'pb-[calc(160px+var(--sab))] lg:pb-28'}>
+    <div className={panel ? 'pb-4' : 'bg-[var(--bg)] pb-[calc(160px+var(--sab))] lg:pb-28'} style={panel ? undefined : { minHeight: '100dvh' }}>
       {!panel && <TopBar title={t.tabOrders} />}
-      {/* Savat uslubidagi sarlavha qatori: chapda son, o'ngda Faol/Arxiv almashinuvi */}
-      <div className="flex items-center justify-between px-4 mt-1">
-        <span className="text-[13.5px] font-bold text-[var(--mut)]">
-          {view === 'active' ? t.ordActiveN.replace('{n}', String(act.length)) : t.ordArchiveN.replace('{n}', String(arc.length))}
-        </span>
-        <button
-          onClick={() => { haptic(); setView(v => (v === 'active' ? 'archive' : 'active')) }}
-          className="press text-[13.5px] font-extrabold text-[var(--acc)] transition-opacity"
-        >
-          {view === 'active' ? t.archive : t.active}
-        </button>
+      {/* Faol/Arxiv: markazda segmentli almashtirgich (Telegram-native uslub) */}
+      <div className="flex justify-center px-4 mt-2.5">
+        <div className="bg-[var(--soft)] rounded-full p-1 flex" role="tablist" aria-label={t.tabOrders}>
+          {(['active', 'archive'] as const).map(v => (
+            <button key={v} role="tab" aria-selected={view === v}
+              onClick={() => { manual.current = true; if (view !== v) { haptic(); setView(v) } }}
+              className={`press px-5 py-2 rounded-full text-[13px] font-extrabold transition-colors ${view === v ? 'bg-navy text-white shadow-sm' : 'text-[var(--mut2)]'}`}>
+              {v === 'active' ? t.active : t.archive}
+              <span className="ml-1.5 tabular-nums opacity-70">{v === 'active' ? act.length : arc.length}</span>
+            </button>
+          ))}
+        </div>
       </div>
       {!ordersLoaded ? (
         <div className="px-4 mt-4 space-y-2.5" aria-hidden="true">
@@ -207,6 +241,7 @@ export default function Orders({ variant = 'page' }: { variant?: 'page' | 'panel
           {arc.map(o => <ArchiveCard key={o.oid} o={o} />)}
         </div>
       )}
+      <RateModal order={rateFor} onClose={() => setRateFor(null)} />
     </div>
   )
 }

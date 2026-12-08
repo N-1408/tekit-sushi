@@ -16,7 +16,7 @@ export default function Onboarding() {
   // Raqam maydoni 998 ni o'chirmaydi: 998 bilan yozilsa ham qoladi, 9 xona ham qabul qilinadi
   const digitsOf = (v: string) => { let d = (v || '').replace(/\D/g, ''); if (d.startsWith('998')) d = d.slice(3); return d.slice(-9) }
   const [phoneD, setPhoneD] = React.useState(user?.phone ? '998' + digitsOf(user?.phone || '') : '')
-  const fmtPhone = (d: string) => { if (d.startsWith('998')) return [d.slice(0, 3), d.slice(3, 5), d.slice(5, 8), d.slice(8, 10), d.slice(10, 12)].filter(Boolean).join(' '); return [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ') }
+  const fmtPhone = (d: string) => { const n = d.replace(/^998/, ''); return '+998 ' + [n.slice(0, 2), n.slice(2, 5), n.slice(5, 7), n.slice(7, 9)].filter(Boolean).join(' ') }
   const to9 = (d: string) => (d.length === 12 && d.startsWith('998') ? d.slice(3) : d)
   const okPh = (d: string) => d.length === 9 || (d.length === 12 && d.startsWith('998'))
   const [addr, setAddr] = React.useState(user?.addr || '')
@@ -104,7 +104,7 @@ export default function Onboarding() {
               </div>
               <div>
                 <div className="text-[12px] font-bold text-[#8A93B8] mb-1.5">{t.phone}</div>
-                <input className={input} type="tel" inputMode="numeric" value={fmtPhone(phoneD)} onChange={e => setPhoneD(e.target.value.replace(/\D/g, '').slice(0, 12))} placeholder="998 90 123 45 67" />
+                <input className={input} type="tel" inputMode="numeric" value={fmtPhone(phoneD)} onChange={e => { let r = e.target.value.replace(/\D/g, '').slice(0, 12); if (r.startsWith('998')) r = r.slice(3); setPhoneD('998' + r.slice(0, 9)) }} placeholder="+998 90 123 45 67" />
               </div>
               {!!u && (
                 <div>

@@ -4,8 +4,11 @@ import { useStore, type Branch } from '../lib/store'
 import LoginModal from '../components/LoginModal'
 import { custLogout } from '../lib/api'
 import { TGA, haptic } from '../lib/tg'
+import { fmt } from '../lib/money'
 import { MapLinksModal } from '../components/Fulfillment'
-import { TopBar, IcPin, Sheet, IcClock, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ModeSwitcher, ThemeToggle, LangPicker, BrandLogo } from '../components/ui'
+import { TopBar, IcPin, Sheet, IcClock, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ThemeToggle, FlagOf } from '../components/ui'
+import { LANGS } from '../lib/i18n'
+import History from './History'
 import MapPicker from '../components/MapPicker'
 
 const ROW_ICON: Record<string, React.ReactNode> = {
@@ -16,7 +19,12 @@ const ROW_ICON: Record<string, React.ReactNode> = {
 }
 
 export default function Profile({ variant = 'page', onHistory }: { variant?: 'page' | 'panel'; onHistory?: () => void }) {
-  const { t, lang, myOrders, favs, role, user, openOb, ff, cust, setCust, saveUser, showToast } = useStore()
+  const { t, lang, setLang, myOrders, favs, role, user, openOb, ff, cust, setCust, saveUser, showToast, coins } = useStore()
+  const kindLabel = (k: string) => (t as any)['coinsKind_' + k] || k
+  /* Coin progressi: 20 000 coin chegarasiga (bepul yetkazib berish progressi uslubida) */
+  const pct = coins ? Math.min(1, Math.max(0, coins.balance) / 20000) : 0
+  /* Keyingi buyurtmada qancha coin yig'iladi: oxirgi buyurtma summasining 1,5% */
+  const est = myOrders.length && myOrders[0].sum > 0 ? Math.round(myOrders[0].sum * 0.015) : 0
   const nav = useNavigate()
   const [sheet, setSheet] = React.useState<null | 'branches' | 'contacts' | 'delivery' | 'about'>(null)
   const [mapFor, setMapFor] = React.useState<Branch | null>(null)
@@ -91,6 +99,8 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
   const [otpOpen, setOtpOpen] = React.useState(false)
   /* Yetkazib berish manzili qatorini bosganda xarita ochiladi */
   const [addrOpen, setAddrOpen] = React.useState(false)
+  /* Tarix alohida sahifa emas: profilning o'zida modul sifatida ochiladi */
+  const [histOpen, setHistOpen] = React.useState(false)
   const inTg = !!(TGA as any)?.initData
   const titles: Record<string, string> = { branches: t.pBranches, contacts: t.pContacts, delivery: t.pDeliveryPay, about: t.pAbout }
 
@@ -99,8 +109,8 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
     <div className={panel ? 'pb-4' : 'pb-[calc(160px+var(--sab))] lg:pb-28'}>
       {!panel && <TopBar title={t.tabProfile} />}
       <div className={panel ? 'px-4 mt-2 pb-2' : 'px-4 mt-4 lg:max-w-[760px] lg:mx-auto'}>
-        <div className="tekit-pattern rounded-[22px] p-4 flex items-center gap-3.5 shadow-lg">
-          <img src="/logo-light.png" className="w-14 h-14" alt="" />
+        <div className="tekit-pattern rounded-[18px] p-4 flex items-center gap-3.5 shadow-lg">
+          <img src="/logo-light.png" className="w-14 h-14 object-contain" alt="" />
           <div className="text-white flex-1">
             <div className="text-[16px] font-extrabold">{user?.name || cust?.name || t.brand}</div>
             <div className="text-[12px] text-white/75 font-medium">{user ? (user.phone || user.addr || t.brand) : (cust ? '+998 ' + String(cust.phone).replace(/^998/, '').replace(/(\d{2})(\d{3})(\d{2})(\d{2})/, '$1 $2 $3 $4') : t.guest)}</div>
@@ -109,30 +119,44 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
             {user ? t.obEdit : t.obReg}
           </button>
         </div>
-        {/* Headerdan bu yerga ko'chirildi: rejim, til va tema boshqaruvi */}
-        <div className="mt-2.5">
-          <ModeSwitcher />
-        </div>
-        <div className="mt-2.5 bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 py-3.5 flex items-center justify-between gap-3">
-          <span className="text-[14.5px] font-bold">{t.themeLabel}</span>
-          <ThemeToggle />
-        </div>
-        <div className="mt-2.5 bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 py-3.5 flex items-center justify-between gap-3">
-          <span className="text-[14.5px] font-bold">{t.language}</span>
-          <LangPicker dark />
-        </div>
-        {user?.addr ? (
-          <div className="mt-2.5 bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 py-1">
-            <button onClick={() => setAddrOpen(true)}
-              className="w-full flex items-center gap-3.5 py-3.5 text-left active:bg-navy-soft transition-colors cursor-pointer">
-              <span className="text-[14.5px] font-bold text-[var(--mut2)] shrink-0">{t.pAddress}</span>
-              <span className="flex-1 text-right text-[14.5px] truncate">{user.addr}</span>
-              <span style={{ color: 'var(--ink3)', display: 'grid' }}><IcChevR s={16} /></span>
-            </button>
+        {/* Coinlarim: har bajarilgan buyurtmadan 1,5% coin qaytadi (1 coin = 1 so'm).
+            Balans 20 000 coin dan oshsa buyurtmada ishlatiladi. Modul doim ko'rinadi,
+            bepul yetkazib berish progressi uslubidagi to'plash progressi bilan. */}
+        {coins && (
+          <div className="bg-navy-soft border border-navy/20 rounded-[18px] px-4 py-3.5 mb-2.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[11.5px] font-bold text-[var(--mut2)] uppercase tracking-wide">{t.coinsTitle}</div>
+                <div className="text-[20px] font-extrabold leading-tight">{fmt(coins.balance)} <span className="text-[13px] font-bold text-[var(--mut2)]">coin</span></div>
+              </div>
+              <div className="w-9 h-9 rounded-full bg-navy text-white grid place-items-center" aria-hidden>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg>
+              </div>
+            </div>
+            {/* 20 000 coin chegarasiga progress: faqat balans yetmasa mazmunli */}
+            {!coins.can_spend && (<div className="mt-3 h-2 rounded-full bg-navy-line overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)}>
+              <div className="h-full rounded-full bg-[var(--btn)] transition-[width] duration-500" style={{ width: `${Math.round(pct * 100)}%` }} />
+            </div>) }
+            <div className={(coins.can_spend ? 'mt-3' : 'mt-1.5') + ' text-[12px] font-bold text-[var(--ink2)]'}>
+              {coins.can_spend ? t.coinsReady : t.coinsLeftToUse.replace('{n}', fmt(Math.max(0, 20000 - coins.balance)))}
+            </div>
+            <div className="mt-0.5 text-[12px] font-semibold text-[var(--mut2)]">{t.coinsHint}</div>
+            {est > 0 && <div className="mt-0.5 text-[12px] font-bold text-emerald-600">{t.coinsNext.replace('{n}', fmt(est))}</div>}
+            {coins.history.length > 0 && (
+              <div className="mt-3 space-y-2 border-t border-navy-line pt-2.5">
+                {coins.history.slice(0, 3).map((h, i) => (
+                  <div key={i} className="flex items-center justify-between text-[12.5px]">
+                    <span className="font-semibold text-[var(--mut2)]">
+                      {h.order_id ? `#${h.order_id} · ` : ''}{kindLabel(h.kind)}
+                    </span>
+                    <span className={`font-extrabold ${h.amount >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>{h.amount >= 0 ? '+' : '−'}{fmt(Math.abs(h.amount))}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-        ) : null}
-
-        <button onClick={() => { if (panel && onHistory) onHistory(); else nav('/history') }}
+        )}
+        <button onClick={() => { haptic('light'); if (panel && onHistory) onHistory(); else setHistOpen(true) }}
           className="mt-4 w-full bg-[var(--panel)] border border-navy-line rounded-[18px] px-4 py-3.5 flex items-center gap-3.5 active:bg-navy-soft transition-colors"
         >
           <span className="text-[var(--mut2)]">
@@ -195,6 +219,9 @@ export default function Profile({ variant = 'page', onHistory }: { variant?: 'pa
 
       <Sheet open={!!sheet} onClose={() => setSheet(null)} title={sheet ? titles[sheet] : ''}>
         {sheetBody()}
+      </Sheet>
+      <Sheet open={histOpen} onClose={() => setHistOpen(false)} title={t.historyTitle}>
+        <History variant="panel" />
       </Sheet>
       <MapLinksModal branch={mapFor} onClose={() => setMapFor(null)} />
 

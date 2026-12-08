@@ -2,9 +2,9 @@ import React, { useEffect, useRef, useState } from 'react'
 import Modal from './Modal'
 import { useStore, type PickupSel, type MyOrder, type Branch } from '../lib/store'
 import { API_BASE } from '../lib/api'
-import { requestLocation, haptic } from '../lib/tg'
+import { requestLocation, haptic, hasNativeBack } from '../lib/tg'
 import MapPicker from './MapPicker'
-import { IcLocate, IcPin, IcCheck, IcStore, IcChevL, IcChevR, IcTruck, IcClock, IcInfo } from './ui'
+import { IcLocate, IcPin, IcCheck, IcStore, IcChevL, IcChevR, IcTruck, IcClock, IcInfo, IcBolt } from './ui'
 import { fmt } from '../lib/money'
 
 /* ============ Filial manzili: qaysi xaritada ochish tanlovi ============ */
@@ -301,9 +301,16 @@ export function DeliveryModal({ open, onClose, switchTo }: { open: boolean; onCl
   const optSub = 'text-[13.5px] font-medium text-[var(--mut2)] leading-snug mt-0.5'
   const outside = q && !q.loading && q.coverage === 'outside'
 
+  /* Telegramning orqaga tugmasi: ko'rib chiqish (review) bosqichida orqaga
+     tahrirga qaytadi, boshqa paytda modalni yopadi. */
+  const backClose = () => {
+    if (view === 'review') { setDraft(null); setView('entry'); setQ(null); return }
+    onClose()
+  }
+
   return (
     <>
-      <Modal open={open} onClose={onClose} title={t.delTitle} width={480}
+      <Modal open={open} onClose={backClose} title={t.delTitle} width={480}
         foot={
           view === 'review' && draft ? (
             <div className="flex gap-2.5">
@@ -326,10 +333,12 @@ export function DeliveryModal({ open, onClose, switchTo }: { open: boolean; onCl
         <StepTrail steps={[t.stepAddress, t.stepConfirm]} current={view === 'review' ? 1 : 0} />
         {view === 'review' && draft ? (
           <div className="space-y-3">
+            {!hasNativeBack() && (
             <button onClick={() => { setDraft(null); setView('entry'); setQ(null) }}
               className="press focus-ring flex items-center gap-2 text-[14px] font-bold text-[var(--mut2)] hover:text-[var(--ink)] px-1 -mt-1">
               <IcChevL s={16} /> {t.delChange}
             </button>
+            )}
             <div className="flex items-start gap-3 bg-[var(--panel)] border border-[var(--line2)] rounded-2xl px-4 py-3.5">
               <span className="text-[var(--acc)] shrink-0 mt-0.5"><IcPin s={18} /></span>
               <div className="min-w-0">
@@ -458,21 +467,53 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
   const [asap, setAsap] = useState(true)
   const [date, setDate] = useState<string | null>(null)
   const [time, setTime] = useState<string | null>(null)
-  const [schedOpen, setSchedOpen] = useState(false)
 
   useEffect(() => {
     if (open) {
-      setBranch(pickup?.branch ?? null)
+      /* Bitta filial bo'lsa darhol tanlanadi */
+      setBranch(pickup?.branch ?? (ff.branches.length === 1 ? ff.branches[0].id : null))
       if (pickup?.date && pickup?.time) {
-        setAsap(false); setDate(pickup.date); setTime(pickup.time); setSchedOpen(true)
+        setAsap(false); setDate(pickup.date); setTime(pickup.time)
       } else {
-        setAsap(true); setDate(null); setTime(null); setSchedOpen(false)
+        setAsap(true); setDate(null); setTime(null)
       }
     }
   }, [open])
 
   const days = Array.from({ length: Math.max(1, effCfg.days_ahead || 6) + 1 }, (_, i) => addDaysYmd(ymdOf(new Date()), i))
-  const slotInfo = date ? slotsFor(date, { slot_minutes: effCfg.slot_minutes || 30, prep_minutes: effCfg.prep_minutes || 0 }) : null
+  const eff = { slot_minutes: effCfg.slot_minutes || 30, prep_minutes: effCfg.prep_minutes || 0 }
+  /* Tanlangan kunning bo'sh vaqtlari: native vaqt oynasidan kelayotgan
+     qiymat FAQAT shularga tekislanadi, yopiq vaqt tanlab olish mumkin emas. */
+  const slots = React.useMemo(() => (date ? slotsFor(date, eff).slots : []), [date, eff.slot_minutes, eff.prep_minutes])
+  /* Kun tanlansa: shu kunning birinchi bo'sh vaqti darhol tanlanadi */
+  const setDay = (d: string) => {
+    setDate(d)
+    const s = slotsFor(d, eff).slots
+    setTime(s.length ? s[0] : null)
+  }
+  const timeBoxRef = useRef<HTMLDivElement | null>(null)
+  /* Segmentga o'tganda yangi qadam silliq ochiladi va korinadigan joyga suriladi */
+  const openTime = () => {
+    setAsap(false)
+    haptic('light')
+    if (!date) { for (const d of days) { if (slotsFor(d, eff).slots.length) { setDay(d); break } } }
+    window.setTimeout(() => {
+      timeBoxRef.current?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'nearest',
+      })
+    }, 260)
+  }
+  /* Native oynadan kelgan vaqt AYNAN saqlanadi (14:27 tanlansa 14:27 qoladi).
+     Faqat tanlangan kun uchun eng erta mumkin vaqtdan oldin bo'lsa, o'sha
+     eng erta vaqtga suriladi (bugun: hozirgi vaqt + tayyorlash). */
+  const onNativeTime = (hm: string) => {
+    if (!hm || !slots.length) return
+    const target = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5))
+    const earliest = minOf(slots[0])
+    setTime(target < earliest ? slots[0] : hm)
+    haptic('light')
+  }
 
   function confirm() {
     if (!branch) return
@@ -522,9 +563,9 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
               const sel = branch === b.id
               return (
                 <button key={b.id} onClick={() => { setBranch(b.id); haptic('light') }}
-                  className={'press focus-ring w-full flex items-center gap-3.5 px-4 py-4 rounded-2xl text-left transition-colors active:scale-[.99] border '
+                  className={'press focus-ring w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-left transition-colors active:scale-[.99] border '
                     + (sel ? 'bg-[var(--acc-soft10)] border-[var(--acc)]' : 'bg-[var(--panel)] border-[var(--line2)] hover:border-[var(--acc-line50)]')}>
-                  <span className={'w-11 h-11 rounded-xl grid place-items-center shrink-0 ' + (sel ? 'bg-[var(--acc)] text-white' : 'bg-[var(--acc-soft15)] text-[var(--acc)]')}><IcStore s={19} /></span>
+                  <span className={'w-10 h-10 rounded-xl grid place-items-center shrink-0 ' + (sel ? 'bg-[var(--acc)] text-white' : 'bg-[var(--acc-soft15)] text-[var(--acc)]')}><IcStore s={18} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="text-[15.5px] font-extrabold text-[var(--ink)] leading-tight block">{b.name[lang] || b.name.uz}</span>
                     <span className="text-[13px] font-bold text-[var(--mut2)] mt-0.5 block">
@@ -537,7 +578,6 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
                     className="press w-10 h-10 rounded-xl grid place-items-center shrink-0 bg-[var(--acc-soft15)] text-[var(--acc)] active:scale-95 transition-transform">
                     <IcPin s={17} />
                   </span>
-                                    {sel && <span className="text-[var(--acc)] shrink-0"><IcCheck s={18} /></span>}
                 </button>
               )
             })}
@@ -548,63 +588,67 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
         {branch && (
           <div>
             <div className="text-[13px] font-extrabold uppercase tracking-wide text-[var(--mut2)] mb-2 px-1">{t.pickTiming}</div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button onClick={() => { setAsap(true); setSchedOpen(false); setTime(null); setDate(null) }}
-                className={'press focus-ring px-3 py-3.5 rounded-2xl border text-left transition-colors active:scale-[.99] '
-                  + (asap ? 'bg-[var(--acc-soft10)] border-[var(--acc)]' : 'bg-[var(--panel)] border-[var(--line2)] hover:border-[var(--acc-line50)]')}>
-                <span className={'flex items-center gap-2 ' + (asap ? 'text-[var(--acc)]' : 'text-[var(--ink)]')}><IcClock s={16} /> <span className="text-[14.5px] font-extrabold">{t.pickAsap}</span></span>
-                <span className="text-[12.5px] font-semibold text-[var(--mut2)] mt-1.5 block leading-snug">
-                  {cfg?.prep_minutes ? t.pickPrepIn.replace('{n}', String(cfg.prep_minutes)) : t.pickPrepUnknown}
-                </span>
+            {/* Segmentli boshqaruv: ikki rejim bir qatorda, faol holati aniq */}
+            <div className="flex p-1 rounded-2xl bg-[var(--panel)] border border-[var(--line2)] gap-1">
+              <button onClick={() => { setAsap(true); setTime(null); setDate(null); haptic('light') }}
+                className={'press focus-ring flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[13.5px] font-extrabold transition-colors '
+                  + (asap ? chipOn : 'text-[var(--mut2)]')}>
+                <IcBolt s={15} /> {t.segAsap}
               </button>
-              <button onClick={() => { setAsap(false); setSchedOpen(true); if (!date) { const eff = { slot_minutes: effCfg.slot_minutes || 30, prep_minutes: effCfg.prep_minutes || 0 }; for (const d of days) { if (slotsFor(d, eff).slots.length) { setDate(d); break } } } }}
-                className={'press focus-ring px-3 py-3.5 rounded-2xl border text-left transition-colors active:scale-[.99] '
-                  + (!asap && cfg ? 'bg-[var(--acc-soft10)] border-[var(--acc)]' : 'bg-[var(--panel)] border-[var(--line2)] hover:border-[var(--acc-line50)]')}>
-                <span className={'flex items-center gap-2 ' + (!asap && cfg ? 'text-[var(--acc)]' : 'text-[var(--ink)]')}><IcClock s={16} /> <span className="text-[14.5px] font-extrabold">{t.pickChooseTime}</span></span>
-                <span className="text-[12.5px] font-semibold text-[var(--mut2)] mt-1.5 block leading-snug">
-                  {asap ? t.pickChooseTime : (date && time ? `${pickupWhenText(t, `${date} ${time}`)}` : t.pickSchedTitle)}
-                </span>
+              <button onClick={openTime}
+                className={'press focus-ring flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-[13.5px] font-extrabold transition-colors '
+                  + (!asap ? chipOn : 'text-[var(--mut2)]')}>
+                <IcClock s={15} /> {t.pickSchedTitle}
               </button>
             </div>
 
-            {schedOpen && (
-              <div className="mt-3 space-y-3 bg-[var(--panel)] border border-[var(--line2)] rounded-2xl p-3.5">
+            <div className="grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none"
+              style={{ gridTemplateRows: !asap ? '1fr' : '0fr' }} aria-hidden={asap}>
+              <div className="min-h-0 overflow-hidden">
+                <div ref={timeBoxRef} className="mt-2.5 space-y-2.5">
                 <div className="flex gap-2 overflow-x-auto pb-0.5 -mx-0.5 px-0.5">
                   {days.map(d => {
                     const isToday = d === ymdOf(new Date())
                     const isTom = d === addDaysYmd(ymdOf(new Date()), 1)
                     const label = isToday ? t.pickToday : isTom ? t.pickTomorrow : `${(t as any)['dow' + dowOf(d)]} · ${d.slice(8, 10)}.${d.slice(5, 7)}`
                     return (
-                      <button key={d} onClick={() => { setDate(d); setTime(null) }}
+                      <button key={d} onClick={() => { setDay(d); haptic('light') }}
                         className={chipBase + (date === d ? chipOn : chipOff) + ' shrink-0'}>
                         {label}
                       </button>
                     )
                   })}
                 </div>
-                {date && slotInfo && (
-                  slotInfo.slots.length === 0 ? (
-                    <div className="text-[13.5px] font-semibold text-[var(--mut2)] px-1 py-1.5">{t.slotNone}</div>
-                  ) : (
-                    <div className="space-y-3">
-                      {slotGroups(slotInfo.slots).map(g => (
-                        <div key={g.key}>
-                          <div className="text-[11.5px] font-extrabold uppercase tracking-wide text-[var(--mut2)] mb-1.5 px-0.5">{(t as any)[g.key]}</div>
-                          <div className="grid grid-cols-4 gap-2">
-                            {g.slots.map(s => (
-                              <button key={s} onClick={() => setTime(s)}
-                                className={chipBase + (time === s ? chipOn : chipOff) + ' text-center'}>
-                                {s}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )
-                )}
+                {date && (slots.length === 0 ? (
+                  <div className="text-[13.5px] font-semibold text-[var(--mut2)] px-1 py-1.5">{t.slotNone}</div>
+                ) : (
+                  /* Telefonning o'z vaqt oynasi (native) ochiladi: iOSda tizim
+                     g'ildiragi, Androidda soat. Tanlangan vaqt daqiqalari bilan
+                     aynan saqlanadi; faqat juda erta vaqt eng erta
+                     mumkin vaqtga suriladi. */
+                  <div className="relative press focus-ring flex items-center gap-3 px-3.5 py-3 rounded-xl bg-[var(--panel)] border border-[var(--line2)] active:scale-[.99] transition-colors">
+                    <span className="text-[var(--acc)] shrink-0"><IcClock s={17} /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--mut2)] block leading-tight">{t.pickSchedTitle}</span>
+                      <span className="text-[17px] font-extrabold text-[var(--ink)] tabular-nums leading-tight">{time || '--:--'}</span>
+                    </span>
+                    <span className="text-[12.5px] font-extrabold text-[var(--acc)] flex items-center gap-0.5 shrink-0">{t.pickChange}<IcChevR s={13} /></span>
+                    <input type="time" value={time || ''} onChange={e => onNativeTime(e.target.value)}
+                      aria-label={t.pickSchedTitle}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer lg:hidden" />
+                    {/* PC (lg+): brauzerning o'z tanlash ro'yxati — jadval slotlari.
+                        Ko'rinmas input PCda ochilmasligi uchun faqat telefonda ishlaydi. */}
+                    <select value={time || ''} onChange={e => onNativeTime(e.target.value)}
+                      aria-label={t.pickSchedTitle}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer hidden lg:block">
+                      <option value="">{time || '--:--'}</option>
+                      {slots.map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </div>
+                ))}
+                </div>
               </div>
-            )}
+            </div>
           </div>
         )}
         {/* Tanlov xulosasi: tasdiqlashdan oldin filial va vaqt bir joyda korinadi */}
@@ -614,6 +658,9 @@ export function PickupModal({ open, onClose, switchTo }: { open: boolean; onClos
             <div className="min-w-0">
               <div className="text-[11.5px] font-extrabold uppercase tracking-wide text-[var(--mut2)]">{t.pickWhen}</div>
               <div className="text-[14.5px] font-extrabold text-[var(--ink)] leading-snug mt-0.5 break-words">{pickupSummary(t, sel, ff.branches, lang)}</div>
+              {sel.asap && cfg?.prep_minutes ? (
+                <div className="text-[12.5px] font-semibold text-[var(--mut2)] mt-1">{t.pickPrepIn.replace('{n}', String(cfg.prep_minutes))}</div>
+              ) : null}
             </div>
           </div>
         )}
