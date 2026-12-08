@@ -174,6 +174,23 @@ export async function createDelivery(order) {
   return { provider: 'own', status: 'manual' };
 }
 
+// Millennium: taksi to'lovdan MILLENNIUM_DISPATCH_DELAY_MINUTES (default 7) daqiqa
+// keyin chaqiriladi — oshxona buyurtmani tayyorlaganda kuryer yetib keladi.
+// Navbat bazada saqlanadi (orders.dispatch_at), server qayta ishga tushsa ham
+// yo'qolmaydi; server/index.js har 30 soniyada navbatni tekshiradi.
+export async function scheduleDelivery(order) {
+  const provider = (process.env.DELIVERY_PROVIDER || 'own').trim().toLowerCase();
+  if (provider !== 'millennium') return createDelivery(order);
+  const raw = Number(process.env.MILLENNIUM_DISPATCH_DELAY_MINUTES);
+  const delayMin = Number.isFinite(raw) && raw >= 0 ? Math.round(raw) : 7;
+  await getPool().query(
+    `UPDATE orders SET dispatch_at = now() + make_interval(mins => $2), taxi_attempts = 0
+     WHERE id=$1 AND dispatch_at IS NULL`,
+    [String(order.id), delayMin]
+  );
+  return { provider, status: 'scheduled' };
+}
+
 // Buyurtmani bekor qilish: TM "change_order_state", state_id = 34 (Vladislav, 2026-12-08).
 // order_id sifatida Millennium'ning o'z buyurtma ID si (delivery_external_id) yuboriladi.
 export async function cancelDelivery(orderId, externalId) {

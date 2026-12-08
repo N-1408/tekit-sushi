@@ -1,7 +1,7 @@
 import { getPool } from './_db.js';import { cors, rateLimit, tgUserFrom } from './_verify.js';
 import { readCust } from './_customer.js';
 import { ensureCoinsSchema, spendOrderCoins, coinsBalance, COIN_MIN_BALANCE } from './_coins.js';
-import { createDelivery, quoteDelivery, cityOf, TASHKENT_RE } from './_delivery.js';
+import { createDelivery, quoteDelivery, scheduleDelivery, cityOf, TASHKENT_RE } from './_delivery.js';
 import { createIikoOrder } from './_iiko.js';
 import { createPayment } from './_payment.js';
 import { notifyUser } from './_notify.js';
@@ -450,7 +450,7 @@ export default async (req, res) => {
       // Adapter: yetkazib berish (onlayn to'lovda to'lovdan keyin, webhook ichida)
       if (!onlinePay) {
         try {
-          const delivery = await createDelivery({ id: row.id, address: o.address, phone, name, note: o.note, total: finalTotal, addr_note: addrNote });
+          const delivery = await scheduleDelivery({ id: row.id, address: o.address, phone, name, note: o.note, total: finalTotal, addr_note: addrNote });
           if (delivery.provider !== 'own' && delivery.external_id) {
             await pool.query('UPDATE orders SET delivery_external_id=$1, delivery_status=$2 WHERE id=$3', [String(delivery.external_id), delivery.status, row.id]);
           }
