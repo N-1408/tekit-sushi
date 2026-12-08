@@ -569,9 +569,17 @@ export default async (req, res) => {
       if (act === 'review_gen') {
         const count = Math.min(200, Math.max(1, Math.round(num(b.count, 0))));
         if (!count) return res.status(400).json({ ok: false, error: 'soni xato' });
-        const codes = await genReviewCodes(count, b.once !== false);
+        const codes = await genReviewCodes(count, b.once === true);
         if (!codes) return res.status(500).json({ ok: false, error: 'DB xato' });
         return res.status(200).json({ ok: true, codes });
+      }
+
+      if (act === 'review_delete') {
+        const code = str(b.code, 32);
+        if (!/^rev_[A-Za-z0-9]{1,16}$/.test(code)) return res.status(400).json({ ok: false, error: 'kod xato' });
+        const p = getPool(); if (!p) return res.status(500).json({ ok: false, error: 'DB xato' });
+        const r = await p.query('DELETE FROM review_codes WHERE code = $1', [code]);
+        return res.status(200).json({ ok: true, deleted: r.rowCount });
       }
 
       // ---- promos ----

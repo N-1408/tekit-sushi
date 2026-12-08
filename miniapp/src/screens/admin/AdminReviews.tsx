@@ -30,11 +30,12 @@ function Body() {
   const a = useAdmin()
   const reviews: any[] = a.data?.reviews || []
   const codes: any[] = a.data?.review_codes || []
-  const [count, setCount] = React.useState('10')
-  const [once, setOnce] = React.useState(true)
+  const [count, setCount] = React.useState('1')
+  const [once, setOnce] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [qrFor, setQrFor] = React.useState<string | null>(null)
   const [qrUrl, setQrUrl] = React.useState<string | null>(null)
+  const [delArmed, setDelArmed] = React.useState<string | null>(null)
   const [newCodes, setNewCodes] = React.useState<string[] | null>(null)
   const [newQrs, setNewQrs] = React.useState<Record<string, string>>({})
 
@@ -88,6 +89,21 @@ function Body() {
     if (!url) return
     const el = document.createElement('a')
     el.href = url; el.download = `${code}.png`; el.click()
+  }
+
+  async function del(code: string) {
+    if (delArmed !== code) {
+      setDelArmed(code)
+      setTimeout(() => setDelArmed(v => (v === code ? null : v)), 4000)
+      return
+    }
+    setDelArmed(null)
+    try {
+      const r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', ...a.h() }, body: JSON.stringify({ action: 'review_delete', code }) })
+      const j = await r.json().catch(() => null)
+      if (r.ok && j?.ok) { haptic('success'); showToast(t.aRevDeleted); a.refresh() }
+      else { showToast(j?.error || t.aCustErr); haptic('error') }
+    } catch { showToast(t.aCustErr) }
   }
 
   async function copy(code: string) {
@@ -144,6 +160,7 @@ function Body() {
                 <span className="text-[11px] font-bold text-[var(--mut3)] whitespace-nowrap">{day(c.created_at)}</span>
                 <button onClick={() => copy(c.code)} className="text-[11px] font-extrabold text-[var(--btn)] px-1.5 py-1 whitespace-nowrap">{t.aRevCopy}</button>
                 <button onClick={() => openQr(c.code)} className="text-[11px] font-extrabold text-[var(--btn)] px-1.5 py-1 whitespace-nowrap">{t.aRevQr}</button>
+                <button onClick={() => del(c.code)} className={`${delArmed === c.code ? 'text-[#e5484d]' : 'text-[var(--mut)]'} text-[11px] font-extrabold px-1.5 py-1 whitespace-nowrap`}>{delArmed === c.code ? t.aRevDelQ : '\u2715'}</button>
               </div>
             ))}
         </div>
