@@ -6,7 +6,7 @@ import { custLogout } from '../lib/api'
 import { TGA, haptic } from '../lib/tg'
 import { fmt } from '../lib/money'
 import { MapLinksModal } from '../components/Fulfillment'
-import { TopBar, IcPin, Sheet, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ThemeToggle, FlagOf, LangSheet } from '../components/ui'
+import { TopBar, IcPin, Sheet, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ThemeToggle, FlagOf, LangSheet, IcMoon } from '../components/ui'
 import { LANGS } from '../lib/i18n'
 import MapPicker from '../components/MapPicker'
 
@@ -166,14 +166,20 @@ export default function Profile({ variant = 'page' }: { variant?: 'page' | 'pane
           ))}
         </div>
 
-        {/* Til va mavzu: mobil headerdan profilga ko'chirildi (ega qarori 2026-12-08) */}
-        <div className="mt-3 bg-[var(--panel)] border border-navy-line rounded-[18px] p-2 flex gap-2">
+        {/* Til va mavzu: mobil headerdan profilga ko'chirildi (ega qarori 2026-12-08).
+            Boshqa qatorlar bilan bir xil ro'yxat uslubi, yorliqlari aniq. */}
+        <div className="mt-3 bg-[var(--panel)] border border-navy-line rounded-[18px] overflow-hidden">
           <button onClick={() => { haptic('light'); setLangOpen(true) }}
-            className="press flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-[14px] active:bg-navy-soft transition-colors">
-            <FlagOf l={lang} s={18} />
-            <span className="text-[14px] font-bold">{lang.toUpperCase()}</span>
+            className="w-full text-left px-4 py-3.5 flex items-center gap-3.5 active:bg-navy-soft transition-colors">
+            <span className="text-[var(--mut2)] shrink-0"><FlagOf l={lang} s={20} /></span>
+            <span className="text-[14.5px] font-bold flex-1">{t.language}</span>
+            <span className="text-[13.5px] font-extrabold text-[var(--mut2)]">{lang.toUpperCase()}</span>
+            <span style={{ color: "var(--ink3)", display: "grid" }}><IcChevR s={16} /></span>
           </button>
-          <div className="flex-1 flex items-center justify-center">
+          <div className="h-px bg-navy-line mx-4" />
+          <div className="px-4 py-3.5 flex items-center gap-3.5">
+            <span className="text-[var(--mut2)] shrink-0"><IcMoon s={20} /></span>
+            <span className="text-[14.5px] font-bold flex-1">{t.themeShort}</span>
             <ThemeToggle />
           </div>
         </div>
