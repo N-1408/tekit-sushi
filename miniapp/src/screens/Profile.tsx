@@ -6,7 +6,7 @@ import { custLogout } from '../lib/api'
 import { TGA, haptic } from '../lib/tg'
 import { fmt } from '../lib/money'
 import { MapLinksModal } from '../components/Fulfillment'
-import { TopBar, IcPin, Sheet, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ThemeToggle, FlagOf } from '../components/ui'
+import { TopBar, IcPin, Sheet, IcTruck, IcInfo, IcMail, IcLock, IcChevR, ThemeToggle, FlagOf, LangSheet } from '../components/ui'
 import { LANGS } from '../lib/i18n'
 import MapPicker from '../components/MapPicker'
 
@@ -94,6 +94,8 @@ export default function Profile({ variant = 'page' }: { variant?: 'page' | 'pane
   /* Webda profilga kirish: telefon SMS kod bilan tasdiqlanadi.
      Telegramda shaxs initData bilan tasdiqlangan — onboarding yetarli. */
   const [otpOpen, setOtpOpen] = React.useState(false)
+  /* Til va mavzu: mobil headerdan profilga ko'chirildi (ega qarori 2026-12-08) */
+  const [langOpen, setLangOpen] = React.useState(false)
   /* Yetkazib berish manzili qatorini bosganda xarita ochiladi */
   const [addrOpen, setAddrOpen] = React.useState(false)
   const inTg = !!(TGA as any)?.initData
@@ -125,7 +127,7 @@ export default function Profile({ variant = 'page' }: { variant?: 'page' | 'pane
                 <div className="text-[20px] font-extrabold leading-tight">{fmt(coins.balance)} <span className="text-[13px] font-bold text-[var(--mut2)]">coin</span></div>
               </div>
 <div className="w-12 h-12 rounded-full grid place-items-center shrink-0" style={{ background: '#F2A93B', boxShadow: 'inset 0 0 0 2.5px rgba(255,255,255,.55)' }} aria-hidden>
-                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden><polygon fill="#fff" points="12,6.6 13.1,9.66 16.34,9.84 13.8,11.91 14.63,15.06 12,13.29 9.37,15.06 10.2,11.91 7.66,9.84 10.9,9.66"/></svg>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
               </div>
             </div>
             {/* 20 000 coin chegarasiga progress: faqat balans yetmasa mazmunli */}
@@ -163,6 +165,19 @@ export default function Profile({ variant = 'page' }: { variant?: 'page' | 'pane
             </React.Fragment>
           ))}
         </div>
+
+        {/* Til va mavzu: mobil headerdan profilga ko'chirildi (ega qarori 2026-12-08) */}
+        <div className="mt-3 bg-[var(--panel)] border border-navy-line rounded-[18px] p-2 flex gap-2">
+          <button onClick={() => { haptic('light'); setLangOpen(true) }}
+            className="press flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-[14px] active:bg-navy-soft transition-colors">
+            <FlagOf l={lang} s={18} />
+            <span className="text-[14px] font-bold">{lang.toUpperCase()}</span>
+          </button>
+          <div className="flex-1 flex items-center justify-center">
+            <ThemeToggle />
+          </div>
+        </div>
+        <LangSheet open={langOpen} onClose={() => setLangOpen(false)} />
 
         {cust && !inTg && (
           <button

@@ -418,10 +418,10 @@ export function Header() {
     const el = hdrRef.current
     const m = measureHdr(el)
     if (!m) return
-    if (fromRef.current) animateHdr(el as HTMLElement, fromRef.current)
+    if (fromRef.current) { animateHdr(el as HTMLElement, fromRef.current); fromRef.current = null }
     note('/', m)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [isWide])
 
 
   return (
@@ -470,18 +470,16 @@ export function Header() {
            logo ko'chirildi.) Chapda til, markazda logo, o'ngda tema. */
         <header ref={hdrRef} className="relative z-[31] text-white">
           <div className="max-w-[1240px] mx-auto">
-            <div data-hdr-row className="grid grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pt-2.5 pb-2.5">
-              <button onClick={() => { haptic(); setLangOpen(true) }} aria-label={t.language} aria-haspopup="dialog"
-                className="press focus-ring w-11 h-11 grid place-items-center rounded-full bg-[var(--hdr-chip)] active:scale-95 transition-transform justify-self-start">
-                <FlagOf l={lang} s={22} />
-              </button>
+            <div data-hdr-row className="flex items-center justify-center min-h-[40px]">
+              {/* Bosh sahifa (mobil): faqat logo — sahifa sarlavhalari bilan bir xil
+                  balandlikda, Telegram native tugmalari qatorida. Til va mavzu
+                  Profilga ko'chirildi (ega qarori 2026-12-08). */}
               <button onClick={() => nav('/')} aria-label="Tekit Sushi"
                 className="press flex items-center justify-center gap-2 min-w-0 active:opacity-80 transition-opacity">
                 <img src="/logo-light.png" alt="Tekit Sushi" width={34} height={34}
                   className="w-[34px] h-[34px] object-contain" />
-                <span className="text-[15px] font-extrabold tracking-[0.08em] whitespace-nowrap">TEKIT SUSHI</span>
+                <span className="text-[19px] font-extrabold tracking-[0.08em] whitespace-nowrap">TEKIT SUSHI</span>
               </button>
-              <ThemeToggle variant="header" />
             </div>
           </div>
         </header>

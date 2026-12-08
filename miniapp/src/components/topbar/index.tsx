@@ -92,10 +92,10 @@ export function TopBar({ title, right, flat }: { title?: string; right?: React.R
     const el = hdrRef.current
     const m = measureHdr(el)
     if (!m) return
-    if (fromRef.current) animateHdr(el as HTMLElement, fromRef.current)
+    if (fromRef.current) { animateHdr(el as HTMLElement, fromRef.current); fromRef.current = null }
     note(loc.pathname, m)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [wide])
   const inner = (
     <div className={`text-[var(--ink)] ${flat ? 'border-b border-[var(--line)]' : ''}`}>
       <div data-hdr-row className={`max-w-[1240px] mx-auto flex items-center gap-2 px-4 lg:px-6 ${title ? 'min-h-[40px]' : 'pt-1 pb-2'}`}>
