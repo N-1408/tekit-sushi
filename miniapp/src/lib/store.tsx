@@ -69,6 +69,14 @@ export const pName = (p: Product | CartLine, l: Lang) => {
   if (l === 'en') return cleanName(q.name_en || q.t_en || q.t_uz)
   return cleanName(q.t_ru || q.t_uz)
 }
+/* Qidiruv 3 tilda: nomning barcha til variantlari bo'yicha, apostrof va
+   registrdan qat'iy nazar ("losos", "лосось", "salmon" bir xil topadi).
+   Izchli qidiruv bir tilning o'zida emas, hamma tillarda bir vaqtda boradi. */
+export const normSearch = (s: string) => (s || '').toLowerCase().replace(/[\u02BB\u02BC'\u2018\u2019`.,]/g, '').replace(/\u0451/g, '\u0435')
+export const pSearchable = (p: Product | CartLine) => {
+  const q: any = p
+  return normSearch([q.name_uz, q.name_en, q.name_ru, q.t_uz, q.t_ru, q.t_en].filter(Boolean).join(' '))
+}
 export const pImg = (p: Product | CartLine) => {
   const im = String((p as any).img || '')
   if (!im) return ''

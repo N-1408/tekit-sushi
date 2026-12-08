@@ -1,5 +1,5 @@
 import React from 'react'
-import { useStore, pName, inCat, isSpicy, type Product } from '../lib/store'
+import { useStore, pName, inCat, isSpicy, pSearchable, normSearch, type Product } from '../lib/store'
 import { Header, CatalogNav, CityBanner, HeroSlider, ProductCard } from '../components/ui'
 import { haptic } from '../lib/tg'
 
@@ -209,8 +209,8 @@ export default function Home() {
   const [q, setQ] = React.useState('')
   const hits = products.filter(p => p.hit)
   const sales = products.filter(p => (p as any).sale_active && ((p as any).old_price ?? 0) > p.price)
-  const query = q.trim().toLowerCase()
-  const found = query ? products.filter(p => pName(p, lang).toLowerCase().includes(query)) : null
+  const query = normSearch(q.trim())
+  const found = query ? products.filter(p => pSearchable(p).includes(query)) : null
   const searching = found != null
   // menyu serverdan kelguncha skelet ko'rsatiladi
   const loading = menuLoading && products.length === 0

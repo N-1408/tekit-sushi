@@ -14,6 +14,7 @@ export type AdminData = {
   risk?: Record<string, number>; settings?: Record<string, string>
   iikoLastSync?: any
   reviews?: any[]; review_codes?: any[]
+  clicks?: any
 }
 const EMPTY_DATA: AdminData = { orders: [], stats: null, cats: [], items: [], promos: [], reviews: [], review_codes: [] }
 
@@ -465,6 +466,7 @@ function AdminTabBar() {
     { id: 'access', to: '/admin/access', label: t.aTabA, icon: 'access' },
   ]
   const on = (to: string) => to === '/admin' ? loc.pathname === '/admin' || loc.pathname === '/admin/orders' : loc.pathname.startsWith(to)
+  const onIdx = tabs.findIndex(tb => on(tb.to))
   /* Mijoz taraf Navbar bilan bir xil dizayn (faol tab: ikonka + matn pillasi) */
   return (
     <nav className="tk-tabbar lg:hidden" aria-label="admin">

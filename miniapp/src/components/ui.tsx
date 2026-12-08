@@ -1199,7 +1199,7 @@ function useProductModal(p: Product | null) {
   const wtxt = p ? (p.weight ? fmtWeight(p.weight) : (p.pcs ? `${p.pcs} ${t.pcs}` : '')) : ''
   // Oziqlik: faqat mavjud qiymatlar, "КБЖУ" sarlavhasiz ixcham qator
   const nutrition = p
-    ? ([[t.nKcal, p.kcal, ''], [t.nProt, p.protein, 'g'], [t.nFat, p.fat, 'g'], [t.nCarb, p.carbs, 'g']] as const)
+    ? ([[t.nKcal, p.kcal, 'kkal'], [t.nProt, p.protein, 'g'], [t.nFat, p.fat, 'g'], [t.nCarb, p.carbs, 'g']] as const)
       .filter(([, v]) => v != null && (v as number) > 0)
     : []
   // Tavsiyalar: faqat real katalog, bir xil kategoriya; hech narsa avtomatik qo'shilmaydi

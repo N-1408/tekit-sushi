@@ -54,6 +54,7 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
   const isPick = mode === 'pickup' && !!pickup?.branch
   const pickupBranch = isPick ? (ff.branches.find(b => b.id === pickup!.branch) || null) : null
   const sugT = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const sugSeq = React.useRef(0)
   const [locBusy, setLocBusy] = React.useState(false)
   const [locMsg, setLocMsg] = React.useState('')
   /* Saqlangan manzillar va manzil tafsilotlari (faqat yetkazib berishda so'raladi) */
@@ -115,13 +116,16 @@ export default function Checkout({ variant = 'page', onBack, onDone }: { variant
     if (sugT.current) clearTimeout(sugT.current)
     const query = v.trim()
     if (query.length < 3) { setSugs([]); return }
+    /* 250ms kutish + navbat raqami: kech qolgan eski javob yangi yozuvni
+       almashtirmasligi uchun (o'zgaruvchan yozishda takliflar doim dolzarb) */
     sugT.current = setTimeout(async () => {
+      const id = ++sugSeq.current
       try {
         const r = await fetch(`${API_BASE}/api/geocode?q=${encodeURIComponent(query)}`)
         const j = await r.json()
-        setSugs(j?.results || [])
-      } catch { setSugs([]) }
-    }, 450)
+        if (id === sugSeq.current) setSugs(j?.results || [])
+      } catch { if (id === sugSeq.current) setSugs([]) }
+    }, 250)
   }
 
   function pickSug(s: { label: string; lat: number; lon: number }) {
