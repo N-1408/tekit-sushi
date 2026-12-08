@@ -1,7 +1,6 @@
 import crypto from 'crypto';
 import { getPool } from './_db.js';import { createDelivery } from './_delivery.js';
 import { notifyUser } from './_notify.js';
-import { sendSms } from './_sms.js';
 import { tgUserFrom, cors, failGuard, recordFail, safeEqual, rateLimit } from './_verify.js';
 import { readSession, makeSessionToken, sessionCookieHeader, sessionEnabled } from './_session.js';
 import { handleAuth } from './_auth.js';
@@ -192,11 +191,9 @@ async function buildStats(P, days) {
 }
 
 
-// Admin kirish: telefon raqam + kod. Raqam bazadagi admin profilidan
-// tekshiriladi (bot_users.role='admin', phone ustuni) — alohida env ro'yxat yo'q.
-// Kod SMS orqali yuboriladi; SMS yuborilmasa (sender nomi tasdiqlanmagan) kod
-// shu adminning bot chatiga tushadi. Muvaffaqiyatda Telegram sessiyasi bilan
-// bir xil admin sessiyasi ochiladi — parol hech qachon qaytarilmaydi.
+// Admin kirish: telefon raqam (login) + parol. Raqam bazadagi admin profilidan
+// tekshiriladi (bot_users.role='admin', phone ustuni), parol ADMIN_PASSWORD bilan.
+// Kod yuborilmaydi. Muvaffaqiyatda Telegram sessiyasi bilan bir xil admin sessiyasi ochiladi.
 const phoneDigits = (p) => {
   let d = String(p || '').replace(/\D/g, '');
   if (d.length === 9) d = '998' + d;
@@ -204,7 +201,6 @@ const phoneDigits = (p) => {
   return /^998\d{9}$/.test(d) ? d : null;
 };
 
-const otpHash = (code) => crypto.createHash('sha256').update(`${code}${process.env.ADMIN_SESSION_SECRET || ''}`).digest('hex');
 
 async function adminByPhone(P, phone) {
   const r = await P.query(`SELECT tg_id, phone FROM bot_users WHERE role='admin' AND phone IS NOT NULL`);
@@ -221,45 +217,16 @@ async function handlePhoneAuth(req, res) {
     return res.status(200).json({ ok: true, phone_login: ok });
   }
   if (req.method !== 'POST') return res.status(405).json({ ok: false });
+  if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ ok: false, error: 'ADMIN_PASSWORD sozlanmagan' });
+  if (!(await rateLimit(req, 'admin_phone_login', 5, 60 * 1000))) return res.status(429).json({ ok: false, error: 'wait' });
   const phone = phoneDigits(req.body?.phone);
   if (!phone) return res.status(400).json({ ok: false, error: 'bad phone' });
   const tgId = await adminByPhone(P, phone);
   if (!tgId) return res.status(403).json({ ok: false, error: 'phone not allowed' });
-  const key = `phone_otp:${phone}`;
-  const action = String(req.query?.action || '');
-  if (action === 'send') {
-    let prev = null;
-    try { prev = JSON.parse((await P.query('SELECT value FROM settings WHERE key=$1', [key])).rows[0]?.value || 'null'); } catch { /* no-op */ }
-    if (prev && Date.now() < (prev.next_at || 0)) return res.status(429).json({ ok: false, error: 'wait' });
-    const code = String(Math.floor(100000 + Math.random() * 900000));
-    const rec = { h: otpHash(code), exp: Date.now() + 5 * 60 * 1000, next_at: Date.now() + 60 * 1000, tries: 0 };
-    await P.query(`INSERT INTO settings (key, value) VALUES ($1,$2)
-                   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [key, JSON.stringify(rec)]);
-    const text = `Tekit Sushi admin kodi: ${code}`;
-    const r = await sendSms(phone, text);
-    if (!r.sent) {
-      try { await notifyUser(Number(tgId), `🔐 Admin panel kodi: <b>${code}</b>`); } catch { /* no-op */ }
-    }
-    return res.status(200).json({ ok: true });
-  }
-  if (action === 'verify') {
-    const code = String(req.body?.code || '').replace(/\D/g, '');
-    let prev = null;
-    try { prev = JSON.parse((await P.query('SELECT value FROM settings WHERE key=$1', [key])).rows[0]?.value || 'null'); } catch { /* no-op */ }
-    if (prev) {
-      const okCode = !!code && Date.now() <= (prev.exp || 0) && (prev.tries || 0) < 5 && safeEqual(otpHash(code), prev.h || '');
-      if (okCode) {
-        await P.query('DELETE FROM settings WHERE key=$1', [key]);
-        if (!sessionEnabled()) return res.status(503).json({ ok: false, error: 'session secret missing' });
-        res.setHeader('Set-Cookie', sessionCookieHeader(makeSessionToken(Number(tgId)), req.headers['x-forwarded-proto'] === 'https'));
-        return res.status(200).json({ ok: true });
-      }
-      prev.tries = (prev.tries || 0) + 1;
-      await P.query(`UPDATE settings SET value=$2 WHERE key=$1`, [key, JSON.stringify(prev)]);
-    }
-    return res.status(401).json({ ok: false, error: 'bad code' });
-  }
-  return res.status(400).json({ ok: false });
+  if (!safeEqual(String(req.body?.password || ''), process.env.ADMIN_PASSWORD)) return res.status(401).json({ ok: false, error: 'bad password' });
+  if (!sessionEnabled()) return res.status(503).json({ ok: false, error: 'session secret missing' });
+  res.setHeader('Set-Cookie', sessionCookieHeader(makeSessionToken(Number(tgId)), req.headers['x-forwarded-proto'] === 'https'));
+  return res.status(200).json({ ok: true });
 }
 
 export const maxDuration = 60;

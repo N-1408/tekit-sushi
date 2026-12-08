@@ -36,8 +36,7 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
   const [err, setErr] = React.useState('')
   const [phoneLogin, setPhoneLogin] = React.useState(false)
   const [phone, setPhone] = React.useState('')
-  const [pcode, setPcode] = React.useState('')
-  const [psent, setPsent] = React.useState(false)
+  const [ppass, setPpass] = React.useState('')
   const [pbusy, setPbusy] = React.useState(false)
   const [perr, setPerr] = React.useState('')
   const { t } = useStore()
@@ -86,23 +85,14 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
     return () => { alive = false }
   }, [])
 
-  const sendPhoneCode = React.useCallback(async () => {
+  const phoneLoginSubmit = React.useCallback(async () => {
     setPbusy(true); setPerr('')
     try {
-      const r = await fetch('/api/admin?type=phone-auth&action=send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }) })
+      const r = await fetch('/api/admin?type=phone-auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, password: ppass }) })
       const j = await r.json().catch(() => null)
-      if (j?.ok) { setPsent(true); haptic('success') } else { setPerr(j?.error === 'wait' ? t.aPhoneWait : t.aPhoneBad); haptic('error') }
-    } catch { setPerr(t.aPhoneBad) } finally { setPbusy(false) }
-  }, [phone, t])
-
-  const verifyPhoneCode = React.useCallback(async () => {
-    setPbusy(true); setPerr('')
-    try {
-      const r = await fetch('/api/admin?type=phone-auth&action=verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, code: pcode }) })
-      const j = await r.json().catch(() => null)
-      if (j?.ok) { setSessOk(true); haptic('success') } else { setPerr(t.aPhoneBad); haptic('error') }
-    } catch { setPerr(t.aPhoneBad) } finally { setPbusy(false) }
-  }, [phone, pcode, verify, t])
+      if (j?.ok) { setSessOk(true); haptic('success') } else { setPerr(t.aPhoneErr); haptic('error') }
+    } catch { setPerr(t.aPhoneErr) } finally { setPbusy(false) }
+  }, [phone, ppass, t])
 
   // Brauzer sessiyasi (Telegram Login cookie) va OAuth qaytishi
   React.useEffect(() => {
@@ -216,25 +206,12 @@ export function AdminGate({ children, tabs }: { children: React.ReactNode; tabs?
               <p className="mt-4 text-center text-[13px] font-semibold text-[var(--mut3)]">{t.aPhone}</p>
               <input value={phone} onChange={e => setPhone(e.target.value)} type="tel" inputMode="numeric"
                 className="mt-2.5 w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium outline-none focus:border-[var(--btn)]" placeholder="+998 90 123 45 67" />
-              {!psent ? (
-                <button onClick={() => { void sendPhoneCode() }} disabled={pbusy}
-                  className="press mt-3 w-full py-3.5 rounded-2xl bg-[var(--btn)] text-[var(--btn-ink)] text-[15px] font-extrabold shadow-[0_10px_22px_-8px_rgba(15,30,154,.6)] active:scale-[.98] transition-transform disabled:opacity-60">
-                  {t.aPhoneSend}
-                </button>
-              ) : (
-                <>
-                  <input value={pcode} onChange={e => setPcode(e.target.value)} type="text" inputMode="numeric" maxLength={6}
-                    className="mt-2.5 w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium tracking-[6px] outline-none focus:border-[var(--btn)]" placeholder="••••••" />
-                  <button onClick={() => { void verifyPhoneCode() }} disabled={pbusy}
-                    className="press mt-3 w-full py-3.5 rounded-2xl bg-[var(--btn)] text-[var(--btn-ink)] text-[15px] font-extrabold shadow-[0_10px_22px_-8px_rgba(15,30,154,.6)] active:scale-[.98] transition-transform disabled:opacity-60">
-                    {t.login}
-                  </button>
-                  <button onClick={() => { void sendPhoneCode() }} disabled={pbusy}
-                    className="press mt-2 w-full py-1 text-[12.5px] font-bold text-[#229ED9]">
-                    {t.aPhoneResend}
-                  </button>
-                </>
-              )}
+              <input value={ppass} onChange={e => setPpass(e.target.value)} type="password"
+                className="mt-2.5 w-full bg-[var(--panel)] border border-navy-line rounded-xl px-3.5 py-3 text-[14px] font-medium outline-none focus:border-[var(--btn)]" placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" />
+              <button onClick={() => { void phoneLoginSubmit() }} disabled={pbusy}
+                className="press mt-3 w-full py-3.5 rounded-2xl bg-[var(--btn)] text-[var(--btn-ink)] text-[15px] font-extrabold shadow-[0_10px_22px_-8px_rgba(15,30,154,.6)] active:scale-[.98] transition-transform disabled:opacity-60">
+                {t.login}
+              </button>
               {perr && <div className="mt-2 text-center text-[12.5px] font-bold a-bad-text">{perr}</div>}
             </>
           )}
